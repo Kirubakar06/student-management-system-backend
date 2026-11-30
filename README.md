@@ -36,7 +36,7 @@ New registrations always receive the `user` role. An admin can grant admin acces
 - OpenAPI YAML: http://localhost:3001/openapi.yaml
 - MySQL connection test: run `npm run db:test`; it checks connectivity and prepares the database and tables. `npm start` performs the same readiness check before listening.
 
-The staff dashboard includes student search and profile management, department and section administration, daily attendance marking, timetable management, staff leave requests, low-attendance reports, CSV import/export for Excel, and an admin audit log. Staff can request leave; admins review requests and manage timetable entries.
+The staff dashboard includes student search and profile management, department and section administration, daily attendance marking, timetable management, staff leave requests, low-attendance reports, CSV import/export for Excel, and an admin audit log. Staff can request leave; admins review requests and manage timetable entries. Use the CSV template button for imports; the `departmentCode` column accepts the department code or name and `section` accepts the section name. Valid rows are imported and invalid rows are returned with their spreadsheet row numbers.
 
 ## API endpoints
 

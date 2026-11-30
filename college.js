@@ -258,8 +258,18 @@ function createCollegeRouter(pool, authenticate, requireAdmin) {
     const studentSelect = `SELECT s.id, s.name, s.admission_no AS admissionNo, s.roll_no AS rollNo, s.department_id AS departmentId, s.section_id AS sectionId, sec.name AS sectionName,
         d.code AS departmentCode, d.name AS departmentName, s.date_of_birth AS dateOfBirth, s.gender, s.blood_group AS bloodGroup,
         s.email, s.phone, s.address, s.permanent_address AS permanentAddress, s.guardian_name AS guardianName, s.guardian_phone AS guardianPhone, s.emergency_contact AS emergencyContact,
-        s.year_of_study AS yearOfStudy, s.semester, s.enrolled_on AS enrolledOn, s.age, s.course, s.status, s.created_at AS createdAt
-        FROM students s JOIN departments d ON d.id = s.department_id LEFT JOIN sections sec ON sec.id = s.section_id`;
+        s.year_of_study AS yearOfStudy, s.semester, s.enrolled_on AS enrolledOn, s.age, s.course, s.status,
+        COALESCE(attendance_totals.attendanceDays, 0) AS attendanceDays,
+        COALESCE(attendance_totals.attendedDays, 0) AS attendedDays,
+        CASE WHEN attendance_totals.attendanceDays > 0 THEN ROUND(100 * attendance_totals.attendedDays / attendance_totals.attendanceDays, 1) ELSE NULL END AS attendancePercentage,
+        s.created_at AS createdAt
+        FROM students s JOIN departments d ON d.id = s.department_id LEFT JOIN sections sec ON sec.id = s.section_id
+        LEFT JOIN (
+            SELECT student_id,
+                COUNT(CASE WHEN status <> 'excused' THEN 1 END) AS attendanceDays,
+                COALESCE(SUM(status IN ('present', 'late')), 0) AS attendedDays
+            FROM attendance_records GROUP BY student_id
+        ) attendance_totals ON attendance_totals.student_id = s.id`;
 
     router.get("/departments", authenticate, async (req, res, next) => {
         try {

@@ -390,6 +390,9 @@
       courseCell.textContent = student.course;
       const studyCell = document.createElement("td");
       studyCell.textContent = student.yearOfStudy ? `Year ${student.yearOfStudy}${student.semester ? ` · Sem ${student.semester}` : ""}` : "—";
+      const attendanceCell = document.createElement("td");
+      attendanceCell.className = "attendance-percentage-cell";
+      attendanceCell.textContent = student.attendancePercentage === null || student.attendancePercentage === undefined ? "No records" : `${student.attendancePercentage}%`;
       const statusCell = document.createElement("td");
       const status = document.createElement("span");
       status.className = `status-pill ${student.status === "active" ? "status-active" : "status-inactive"}`;
@@ -409,7 +412,7 @@
       profileButton.textContent = "Full profile";
       profileButton.addEventListener("click", () => openStudentProfile(student));
       profileCell.append(profileButton);
-      row.append(nameCell, departmentCell, courseCell, studyCell, statusCell, profileCell, historyCell);
+      row.append(nameCell, departmentCell, courseCell, studyCell, attendanceCell, statusCell, profileCell, historyCell);
 
       if (state.user?.role === "admin") {
         const actions = document.createElement("td");
@@ -488,7 +491,6 @@
       const result = await api(`/attendance?${query}`);
       state.attendance = result.data || [];
       renderAttendance();
-      await loadAttendanceSummary();
     } catch (error) { toast(error.message, true); }
   }
 
@@ -565,15 +567,14 @@
   }
 
   async function loadAttendanceSummary() {
-    const date = $("#attendanceDate").value || new Date().toISOString().slice(0, 10);
-    const departmentId = $("#attendanceDepartmentFilter").value;
-    const query = new URLSearchParams({ date });
-    if (departmentId) query.set("departmentId", departmentId);
+    const today = new Date().toISOString().slice(0, 10);
+    const query = new URLSearchParams({ from: "1970-01-01", to: today });
     try {
       const result = await api(`/attendance/summary?${query}`);
       const summary = result.data;
       $("#attendanceRate").textContent = `${summary.attendanceRate}%`;
-      $("#attendanceMeta").textContent = summary.total ? `${summary.present + summary.late} present or late · ${summary.total} marked` : "No attendance has been marked today";
+      const markedDays = summary.total - summary.excused;
+      $("#attendanceMeta").textContent = markedDays ? `${summary.present + summary.late} present or late · ${markedDays} marked days` : "No attendance has been marked yet";
     } catch (error) { toast(error.message, true); }
   }
 
@@ -612,6 +613,7 @@
     $("#profileSubtitle").textContent = `${student.departmentCode} · ${student.departmentName} · Admission ${student.admissionNo}`;
     const fields = [
       ["Admission number", student.admissionNo], ["Roll number", student.rollNo],
+      ["Overall attendance", student.attendancePercentage === null || student.attendancePercentage === undefined ? "No records yet" : `${student.attendancePercentage}% (${student.attendedDays} of ${student.attendanceDays} days)`],
       ["Department", student.departmentName], ["Section", student.sectionName], ["Course / program", student.course],
       ["Year of study", student.yearOfStudy], ["Semester", student.semester],
       ["Date of birth", student.dateOfBirth], ["Age", student.age], ["Gender", student.gender],
@@ -655,6 +657,8 @@
       await api("/attendance/bulk", { method: "POST", body: { date: $("#attendanceDate").value, records } });
       toast(`Attendance saved for ${records.length} students`);
       await loadAttendance();
+      await loadStudents();
+      await loadAttendanceSummary();
     } catch (error) { toast(error.message, true); }
     finally { button.disabled = false; }
   }
@@ -1062,6 +1066,7 @@
   $("#importStudentsButton").addEventListener("click", () => $("#studentsCsvFile").click());
   $("#studentsCsvFile").addEventListener("change", event => { if (event.target.files[0]) importStudentsCSV(event.target.files[0]); });
   $("#exportStudentsButton").addEventListener("click", exportStudentsCSV);
+  $("#downloadStudentTemplate").addEventListener("click", () => downloadCSV("student-import-template.csv", [["name", "name"], ["admissionNo", "admissionNo"], ["rollNo", "rollNo"], ["departmentCode", "departmentCode"], ["section", "section"], ["dateOfBirth", "dateOfBirth"], ["age", "age"], ["gender", "gender"], ["bloodGroup", "bloodGroup"], ["email", "email"], ["phone", "phone"], ["address", "address"], ["permanentAddress", "permanentAddress"], ["guardianName", "guardianName"], ["guardianPhone", "guardianPhone"], ["emergencyContact", "emergencyContact"], ["yearOfStudy", "yearOfStudy"], ["semester", "semester"], ["enrolledOn", "enrolledOn"], ["course", "course"], ["status", "status"]], []));
   $("#addDepartmentButton").addEventListener("click", () => openDepartmentDialog());
   $("#closeDepartmentDialog").addEventListener("click", () => $("#departmentDialog").close());
   $("#cancelDepartmentDialog").addEventListener("click", () => $("#departmentDialog").close());

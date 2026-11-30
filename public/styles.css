@@ -36,3 +36,4 @@
 .audit-action{font-weight:700;text-transform:capitalize}
 @media(max-width:760px){.leave-form{grid-template-columns:1fr 1fr}.leave-form .leave-reason{grid-column:1/-1}.import-export-row{justify-content:flex-start;flex-wrap:wrap}.side-nav{overflow-x:auto;justify-content:flex-start}.nav-link{flex:0 0 78px}}
 @media(max-width:420px){.leave-form{grid-template-columns:1fr}.leave-form .leave-reason{grid-column:auto}.nav-link{flex-basis:66px;font-size:8px}}
+.attendance-percentage-cell{color:#34435a;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}

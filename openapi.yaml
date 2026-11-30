@@ -826,6 +826,9 @@ components:
         age: { type: integer, minimum: 1, maximum: 120, example: 21 }
         course: { type: string, maxLength: 120, example: B.Sc. Computer Science }
         status: { type: string, enum: [active, graduated, suspended, withdrawn] }
+        attendanceDays: { type: integer, description: Count of non-excused marked attendance days }
+        attendedDays: { type: integer, description: Present plus late days }
+        attendancePercentage: { type: number, minimum: 0, maximum: 100, nullable: true, description: Overall percentage across all non-excused marked days }
     NewStudent:
       type: object
       required: [name, admissionNo, departmentId, course]

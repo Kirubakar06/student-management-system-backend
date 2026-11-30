@@ -261,6 +261,7 @@ test("Authentication, authorization, users, and student API integrate with MySQL
     assert.equal(created.bloodGroup, "O+");
     assert.equal(created.permanentAddress, "Home Street");
     assert.equal(created.emergencyContact, "555-0199");
+    assert.equal(created.attendancePercentage, null);
 
     const importResponse = await fetch(`${baseUrl}/students/import`, {
         method: "POST", headers: { authorization: `Bearer ${adminToken}`, "content-type": "application/json" },
@@ -344,6 +345,12 @@ test("Authentication, authorization, users, and student API integrate with MySQL
     assert.equal(attendanceSummary.present, 1);
     assert.equal(attendanceSummary.absent, 1);
     assert.equal(attendanceSummary.attendanceRate, 50);
+    const overallStudent = await fetch(`${baseUrl}/students/${newId}`, { headers: { authorization: `Bearer ${adminToken}` } });
+    const overallStudentData = (await overallStudent.json()).data;
+    assert.equal(Number(overallStudentData.attendancePercentage), 100);
+    assert.equal(Number(overallStudentData.attendanceDays), 1);
+    const absentStudent = await fetch(`${baseUrl}/students/${second.id}`, { headers: { authorization: `Bearer ${adminToken}` } });
+    assert.equal(Number((await absentStudent.json()).data.attendancePercentage), 0);
     const lowAttendanceResponse = await fetch(`${baseUrl}/reports/attendance-low?threshold=75&from=${today}&to=${today}&departmentId=${testDepartmentId}`, { headers: { authorization: `Bearer ${userToken}` } });
     assert.equal(lowAttendanceResponse.status, 200);
     assert.ok((await lowAttendanceResponse.json()).data.some(record => record.studentId === second.id));
@@ -365,7 +372,7 @@ test("Authentication, authorization, users, and student API integrate with MySQL
     const auditResponse = await fetch(`${baseUrl}/audit-logs?limit=100`, { headers: { authorization: `Bearer ${adminToken}` } });
     assert.equal(auditResponse.status, 200);
     const auditRecords = (await auditResponse.json()).data;
-    assert.ok(auditRecords.some(record => record.resource === "students" && record.action === "POST"));
+    assert.ok(auditRecords.some(record => record.resource === "students" && record.action === "POST" && Boolean(record.resourceId)));
     assert.ok(auditRecords.some(record => record.resource === "attendance" && record.action === "POST"));
 
     const newPassword = "NewTestPassword!2345";
