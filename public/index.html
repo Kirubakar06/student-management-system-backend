@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f7fb">
+  <title>Students · CampusDesk</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main id="authScreen" class="auth-screen">
+    <section class="auth-aside">
+      <a class="brand brand-light" href="/" aria-label="CampusDesk home"><span class="brand-mark">C</span> CampusDesk</a>
+      <div class="auth-pitch">
+        <span class="eyebrow">STUDENT ADMINISTRATION</span>
+        <h1>Good systems make room for great learning.</h1>
+        <p>One calm place to manage your students, courses, and team.</p>
+        <div class="auth-orbit" aria-hidden="true"><span class="orbit orbit-one"></span><span class="orbit orbit-two"></span><span class="orbit-core">✦</span><span class="orbit-dot dot-one"></span><span class="orbit-dot dot-two"></span><span class="orbit-dot dot-three"></span></div>
+      </div>
+      <p class="aside-foot">Built for your campus · உங்கள் மாணவர் நிர்வாகம்</p>
+    </section>
+    <section class="auth-panel">
+      <div class="auth-card">
+        <div class="mobile-brand brand"><span class="brand-mark">C</span> CampusDesk</div>
+        <span class="eyebrow" id="authEyebrow">WELCOME BACK</span>
+        <h2 id="authTitle">Sign in to your workspace</h2>
+        <p class="muted" id="authDescription">Use your account to continue to the student dashboard.</p>
+        <div class="auth-switch" role="tablist" aria-label="Account access">
+          <button class="auth-tab active" id="loginTab" type="button" role="tab" aria-selected="true">Sign in</button>
+          <button class="auth-tab" id="registerTab" type="button" role="tab" aria-selected="false">Create account</button>
+        </div>
+        <form id="authForm" class="form-stack">
+          <label id="nameField" class="field hidden">Full name<input id="authName" autocomplete="name" maxlength="120" placeholder="Your name"></label>
+          <label class="field">Email address<input id="authEmail" type="email" autocomplete="username" maxlength="254" placeholder="you@school.edu" required></label>
+          <label class="field">Password<input id="authPassword" type="password" autocomplete="current-password" minlength="12" maxlength="72" placeholder="At least 12 characters" required></label>
+          <p id="authError" class="form-error hidden" role="alert"></p>
+          <button id="authSubmit" class="button button-primary button-wide" type="submit">Sign in <span aria-hidden="true">→</span></button>
+        </form>
+        <p class="auth-note">Passwords are protected. New accounts start with standard user access.</p>
+      </div>
+      <div class="auth-bottom"><span>CampusDesk</span><span>Secure student workspace</span></div>
+    </section>
+  </main>
+
+  <div id="appShell" class="app-shell hidden">
+    <aside class="sidebar">
+      <a class="brand" href="#overview"><span class="brand-mark">C</span> CampusDesk</a>
+      <div class="workspace-label">WORKSPACE</div>
+      <nav class="side-nav" aria-label="Main navigation">
+        <button class="nav-link active" type="button" data-view="overview"><span class="nav-icon">◫</span> Overview</button>
+        <button class="nav-link" type="button" data-view="students"><span class="nav-icon">▤</span> Students</button>
+        <button class="nav-link" type="button" data-view="attendance"><span class="nav-icon">✓</span> Attendance</button>
+        <button id="departmentsNav" class="nav-link" type="button" data-view="departments"><span class="nav-icon">⌂</span> Departments</button>
+        <button id="usersNav" class="nav-link hidden" type="button" data-view="users"><span class="nav-icon">♧</span> User access</button>
+        <button class="nav-link" type="button" data-view="timetable"><span class="nav-icon">▦</span> Timetable</button>
+        <button class="nav-link" type="button" data-view="leave"><span class="nav-icon">◷</span> Staff leave</button>
+        <button class="nav-link" type="button" data-view="reports"><span class="nav-icon">▥</span> Reports</button>
+        <button id="auditNav" class="nav-link admin-only" type="button" data-view="audit"><span class="nav-icon">▤</span> Audit log</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="help-card"><span class="help-icon">✦</span><strong>Campus at a glance</strong><p>Manage student profiles, departments, sections, and attendance in one place.</p></div>
+        <div class="sidebar-caption">STUDENT MANAGEMENT · 1.0</div>
+      </div>
+    </aside>
+
+    <section class="main-area">
+      <header class="topbar">
+        <div class="breadcrumb"><span>Workspace</span><span class="crumb-divider">/</span><strong id="pageCrumb">Overview</strong></div>
+        <div class="top-actions">
+          <div class="user-menu">
+            <span id="userAvatar" class="avatar">U</span>
+            <div class="user-meta"><strong id="userName">User</strong><span id="userRole">User</span></div>
+            <button id="changePasswordButton" class="icon-button logout-button" type="button" title="Change password" aria-label="Change password">⚿</button>
+            <button id="logoutButton" class="icon-button logout-button" type="button" title="Sign out" aria-label="Sign out">↪</button>
+          </div>
+        </div>
+      </header>
+
+      <div class="page-content">
+        <section id="overviewView" class="view">
+          <div class="welcome-row"><div><span class="eyebrow">YOUR CAMPUS AT A GLANCE</span><h1>Good day, <span id="welcomeName">there</span> <span class="wave">✦</span></h1><p class="muted">Here’s what’s happening with your student community.</p></div><button id="overviewAddButton" class="button button-primary admin-only" type="button"><span>＋</span> Add student</button></div>
+          <div class="stats-grid">
+            <article class="stat-card"><div class="stat-top"><span class="stat-label">TOTAL STUDENTS</span><span class="stat-icon icon-violet">▤</span></div><strong id="studentCount" class="stat-value">—</strong><span class="stat-foot">In your student directory</span></article>
+            <article id="userStatCard" class="stat-card admin-only"><div class="stat-top"><span class="stat-label">ACTIVE ACCOUNTS</span><span class="stat-icon icon-mint">♧</span></div><strong id="userCount" class="stat-value">—</strong><span class="stat-foot">People with workspace access</span></article>
+            <article class="stat-card accent-stat"><div class="stat-top"><span class="stat-label">TODAY’S ATTENDANCE</span><span class="stat-icon icon-amber">✓</span></div><strong id="attendanceRate" class="tip-value">—</strong><span id="attendanceMeta" class="stat-foot">Attendance recorded today</span></article>
+          </div>
+          <section class="panel recent-panel"><div class="panel-heading"><div><span class="eyebrow">DIRECTORY</span><h2>Recently added students</h2></div><button class="text-button" type="button" data-go="students">View all <span>→</span></button></div><div id="recentStudents" class="recent-list"></div><div id="recentEmpty" class="empty-state hidden"><span class="empty-icon">▤</span><strong>No students yet</strong><p>Add the first student to start your directory.</p></div></section>
+          <p class="tamil-note">ஒழுங்கான மாணவர் பட்டியல் — நல்ல தொடக்கம்.</p>
+        </section>
+
+        <section id="studentsView" class="view hidden">
+          <div class="page-title-row"><div><span class="eyebrow">CAMPUS DIRECTORY</span><h1>Students</h1><p class="muted">Browse and manage your student records.</p></div><button id="studentsAddButton" class="button button-primary admin-only" type="button"><span>＋</span> Add student</button></div>
+          <section class="panel table-panel"><div class="table-toolbar"><div class="search-box"><span>⌕</span><input id="studentSearch" type="search" placeholder="Search name, admission / roll number, course" aria-label="Search students"></div><select id="studentDepartmentFilter" class="filter-select" aria-label="Filter students by department"><option value="">All departments</option></select><button id="refreshStudents" class="button button-quiet" type="button">↻ <span>Refresh</span></button></div><div class="table-scroll"><table><thead><tr><th>STUDENT</th><th>DEPARTMENT</th><th>PROGRAM / COURSE</th><th>YEAR / SEMESTER</th><th>STATUS</th><th>PROFILE</th><th>HISTORY</th><th class="admin-only">ACTIONS</th></tr></thead><tbody id="studentRows"></tbody></table></div><div id="studentsEmpty" class="empty-state hidden"><span class="empty-icon">▤</span><strong>No matching students</strong><p>Try a different search or add a student record.</p></div><div class="table-footer"><span id="studentResults">0 students</span><span>Student directory</span></div>
+          <div class="import-export-row"><button id="importStudentsButton" class="button button-quiet admin-only" type="button">Import student CSV</button><input id="studentsCsvFile" class="hidden" type="file" accept=".csv,text/csv"><button id="exportStudentsButton" class="button button-quiet" type="button">Export student CSV</button></div>
+        </section>
+        </section>
+
+        <section id="attendanceView" class="view hidden">
+          <div class="page-title-row"><div><span class="eyebrow">DAILY RECORD</span><h1>Attendance</h1><p class="muted">Track attendance by date and department. Existing records can be updated.</p></div><button id="saveAttendance" class="button button-primary admin-only" type="button">Save attendance <span>→</span></button></div>
+          <div class="attendance-filters"><label class="filter-label">Attendance date<input id="attendanceDate" type="date"></label><label class="filter-label">Department<select id="attendanceDepartmentFilter"><option value="">All departments</option></select></label><button id="refreshAttendance" class="button button-quiet" type="button">↻ <span>Load</span></button></div>
+          <div class="attendance-stats"><article class="mini-stat"><span>Present</span><strong id="presentCount">0</strong></article><article class="mini-stat"><span>Absent</span><strong id="absentCount">0</strong></article><article class="mini-stat"><span>Late</span><strong id="lateCount">0</strong></article><article class="mini-stat"><span>Excused</span><strong id="excusedCount">0</strong></article><article class="mini-stat rate-mini"><span>Attendance rate</span><strong id="dailyRate">0%</strong></article></div>
+          <section class="panel table-panel"><div class="table-scroll"><table><thead><tr><th>STUDENT</th><th>DEPARTMENT</th><th>ATTENDANCE</th><th>NOTE</th></tr></thead><tbody id="attendanceRows"></tbody></table></div><div id="attendanceEmpty" class="empty-state hidden"><span class="empty-icon">✓</span><strong>No active students in this department</strong></div><div class="table-footer"><span id="attendanceResults">0 students</span><span>One record per student per day</span></div></section>
+        </section>
+
+        <section id="timetableView" class="view hidden">
+          <div class="page-title-row"><div><span class="eyebrow">CLASS SCHEDULE</span><h1>Timetable</h1><p class="muted">View classes by section and manage the weekly schedule.</p></div><button id="addTimetableButton" class="button button-primary admin-only" type="button">Add class</button></div>
+          <div class="attendance-filters"><label class="filter-label">Department<select id="timetableDepartment"></select></label><label class="filter-label">Section<select id="timetableSection"></select></label><button id="loadTimetableButton" class="button button-quiet" type="button">Load schedule</button></div>
+          <section class="panel table-panel"><div class="table-scroll"><table><thead><tr><th>DAY</th><th>TIME</th><th>SUBJECT</th><th>SECTION</th><th>ROOM</th><th>STAFF</th><th class="admin-only">ACTION</th></tr></thead><tbody id="timetableRows"></tbody></table></div><div id="timetableEmpty" class="empty-state hidden"><strong>No timetable entries</strong></div></section>
+        </section>
+
+        <section id="leaveView" class="view hidden">
+          <div class="page-title-row"><div><span class="eyebrow">STAFF SERVICES</span><h1>Staff leave</h1><p class="muted">Submit leave requests; admins can review and approve them.</p></div></div>
+          <form id="leaveForm" class="panel leave-form"><label class="field">Leave type<input id="leaveType" maxlength="40" placeholder="Casual leave" required></label><label class="field">From<input id="leaveStart" type="date" required></label><label class="field">To<input id="leaveEnd" type="date" required></label><label class="field leave-reason">Reason<textarea id="leaveReason" rows="2" maxlength="500"></textarea></label><button class="button button-primary" type="submit">Submit request</button><p id="leaveFormError" class="form-error hidden"></p></form>
+          <section class="panel table-panel"><div class="table-scroll"><table><thead><tr><th>STAFF</th><th>TYPE</th><th>DATES</th><th>REASON</th><th>STATUS</th><th class="admin-only">REVIEW</th></tr></thead><tbody id="leaveRows"></tbody></table></div><div id="leaveEmpty" class="empty-state hidden"><strong>No leave requests</strong></div></section>
+        </section>
+
+        <section id="reportsView" class="view hidden">
+          <div class="page-title-row"><div><span class="eyebrow">ATTENDANCE INSIGHTS</span><h1>Reports</h1><p class="muted">Find active students below the attendance threshold.</p></div><button id="exportLowAttendance" class="button button-quiet" type="button">Export CSV</button></div>
+          <div class="attendance-filters"><label class="filter-label">Department<select id="reportDepartment"></select></label><label class="filter-label">From<input id="reportFrom" type="date"></label><label class="filter-label">To<input id="reportTo" type="date"></label><label class="filter-label">Below %<input id="reportThreshold" type="number" min="0" max="100" value="75"></label><button id="loadLowAttendance" class="button button-quiet" type="button">Run report</button></div>
+          <section class="panel table-panel"><div class="table-scroll"><table><thead><tr><th>STUDENT</th><th>DEPARTMENT / SECTION</th><th>ATTENDED</th><th>MARKED DAYS</th><th>ATTENDANCE</th></tr></thead><tbody id="lowAttendanceRows"></tbody></table></div><div id="lowAttendanceEmpty" class="empty-state hidden"><strong>No students below this threshold</strong></div></section>
+        </section>
+
+        <section id="auditView" class="view hidden">
+          <div class="page-title-row"><div><span class="eyebrow">ADMINISTRATION</span><h1>Audit log</h1><p class="muted">Review staff changes to student, attendance, and college records.</p></div><button id="refreshAudit" class="button button-quiet" type="button">Refresh</button></div>
+          <section class="panel table-panel"><div class="table-scroll"><table><thead><tr><th>WHEN</th><th>STAFF</th><th>ACTION</th><th>RECORD TYPE</th><th>RECORD ID</th></tr></thead><tbody id="auditRows"></tbody></table></div><div id="auditEmpty" class="empty-state hidden"><strong>No changes recorded yet</strong></div></section>
+        </section>
+
+        <section id="departmentsView" class="view hidden">
+          <div class="page-title-row"><div><span class="eyebrow">ACADEMIC ORGANIZATION</span><h1>Departments</h1><p class="muted">Organize student records by college department.</p></div><button id="addDepartmentButton" class="button button-primary admin-only" type="button"><span>＋</span> Add department</button></div>
+          <section class="panel table-panel"><div class="table-scroll"><table><thead><tr><th>DEPARTMENT</th><th>CODE</th><th>HEAD OF DEPARTMENT</th><th>ACTIVE STUDENTS</th><th>STATUS</th><th class="admin-only">ACTIONS</th></tr></thead><tbody id="departmentRows"></tbody></table></div><div id="departmentsEmpty" class="empty-state hidden"><strong>No departments found</strong></div><div class="table-footer"><span id="departmentResults">0 departments</span><span>College departments</span></div></section>
+        </section>
+
+        <section id="usersView" class="view hidden">
+          <div class="page-title-row"><div><span class="eyebrow">ADMINISTRATION</span><h1>User access</h1><p class="muted">Manage workspace roles and account access.</p></div><button id="refreshUsers" class="button button-quiet" type="button">↻ <span>Refresh</span></button></div>
+          <div class="notice-card"><span class="notice-icon">i</span><p>New registrations start as users. Promote trusted team members to admin only when they need management access.</p></div>
+          <section class="panel table-panel"><div class="table-scroll"><table><thead><tr><th>ACCOUNT</th><th>ROLE</th><th>STATUS</th><th>JOINED</th><th>ACTIONS</th></tr></thead><tbody id="userRows"></tbody></table></div><div id="usersEmpty" class="empty-state hidden"><strong>No user accounts found</strong></div><div class="table-footer"><span id="userResults">0 accounts</span><span>Role-based access</span></div></section>
+        </section>
+      </div>
+    </section>
+  </div>
+
+  <dialog id="studentDialog" class="student-dialog">
+    <form id="studentForm" method="dialog">
+      <div class="dialog-heading"><div><span id="dialogEyebrow" class="eyebrow">STUDENT DIRECTORY</span><h2 id="dialogTitle">Add a student</h2></div><button id="closeDialog" class="icon-button close-button" type="button" aria-label="Close">×</button></div>
+      <input id="studentId" type="hidden">
+      <div class="student-form-grid">
+        <label class="field span-two">Full name<input id="studentName" maxlength="120" placeholder="e.g. Kavin Kumar" required></label>
+        <label class="field">Admission number<input id="studentAdmissionNo" maxlength="40" placeholder="e.g. CSE-2026-001" required></label>
+        <label class="field">Roll number<input id="studentRollNo" maxlength="40" placeholder="e.g. 26CSE001"></label>
+        <label class="field">Department<select id="studentDepartment" required><option value="">Choose department</option></select></label>
+        <label class="field">Section<select id="studentSection" disabled><option value="">Choose department first</option></select></label>
+        <label class="field">Date of birth<input id="studentDob" type="date"></label>
+        <label class="field">Age<input id="studentAge" type="number" min="1" max="120" placeholder="Optional if date of birth is entered"></label>
+        <label class="field">Gender<select id="studentGender"><option value="">Choose / not provided</option><option value="female">Female</option><option value="male">Male</option><option value="other">Other</option><option value="prefer_not_to_say">Prefer not to say</option></select></label>
+        <label class="field">Blood group<select id="studentBloodGroup"><option value="">Choose / not provided</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option><option value="unknown">Unknown</option></select></label>
+        <label class="field">Email<input id="studentEmail" type="email" maxlength="254" placeholder="student@college.edu"></label>
+        <label class="field">Phone<input id="studentPhone" maxlength="30" placeholder="Student phone"></label>
+        <label class="field">Course / program<input id="studentCourse" maxlength="120" placeholder="e.g. Computer Science" required></label>
+        <label class="field">Year of study<input id="studentYear" type="number" min="1" max="8" placeholder="1"></label>
+        <label class="field">Semester<input id="studentSemester" type="number" min="1" max="16" placeholder="1"></label>
+        <label class="field">Enrollment date<input id="studentEnrolledOn" type="date"></label>
+        <label class="field">Student status<select id="studentStatus"><option value="active">Active</option><option value="graduated">Graduated</option><option value="suspended">Suspended</option><option value="withdrawn">Withdrawn</option></select></label>
+        <label class="field">Guardian name<input id="studentGuardian" maxlength="120"></label>
+        <label class="field">Guardian phone<input id="studentGuardianPhone" maxlength="30"></label>
+        <label class="field">Emergency contact<input id="studentEmergencyContact" maxlength="30" placeholder="Emergency phone"></label>
+        <label class="field span-two">Current / residential address<textarea id="studentAddress" maxlength="500" rows="2" placeholder="Current address"></textarea></label>
+        <label class="field span-two">Permanent address<textarea id="studentPermanentAddress" maxlength="500" rows="2" placeholder="Permanent address"></textarea></label>
+      </div>
+      <p id="studentFormError" class="form-error hidden" role="alert"></p>
+      <div class="dialog-actions"><button id="cancelDialog" class="button button-quiet" type="button">Cancel</button><button id="saveStudent" class="button button-primary" type="submit">Save student <span>→</span></button></div>
+    </form>
+  </dialog>
+  <dialog id="timetableDialog" class="student-dialog">
+    <form id="timetableForm">
+      <div class="dialog-heading"><div><span class="eyebrow">CLASS SCHEDULE</span><h2>Add timetable entry</h2></div><button id="closeTimetableDialog" class="icon-button close-button" type="button" aria-label="Close">×</button></div>
+      <label class="field">Department<select id="timetableFormDepartment" required></select></label>
+      <label class="field">Section<select id="timetableFormSection" required></select></label>
+      <label class="field">Subject<input id="timetableSubject" maxlength="120" required></label>
+      <div class="field-grid"><label class="field">Day<select id="timetableDay" required><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option></select></label><label class="field">Staff<select id="timetableInstructor"></select></label></div>
+      <div class="field-grid"><label class="field">Start<input id="timetableStart" type="time" required></label><label class="field">End<input id="timetableEnd" type="time" required></label></div>
+      <label class="field">Room<input id="timetableRoom" maxlength="80"></label>
+      <p id="timetableFormError" class="form-error hidden"></p>
+      <div class="dialog-actions"><button id="cancelTimetableDialog" class="button button-quiet" type="button">Cancel</button><button class="button button-primary" type="submit">Save class</button></div>
+    </form>
+  </dialog>
+  <dialog id="departmentDialog" class="student-dialog">
+    <form id="departmentForm">
+      <div class="dialog-heading"><div><span class="eyebrow">ACADEMIC ORGANIZATION</span><h2 id="departmentDialogTitle">Add a department</h2></div><button id="closeDepartmentDialog" class="icon-button close-button" type="button" aria-label="Close">×</button></div>
+      <input id="departmentId" type="hidden">
+      <div class="field-grid"><label class="field">Department code<input id="departmentCode" maxlength="12" placeholder="CSE" required></label><label class="field">Department name<input id="departmentName" maxlength="120" placeholder="Computer Science" required></label></div>
+      <label class="field">Department status<select id="departmentStatus"><option value="true">Active</option><option value="false">Inactive</option></select></label>
+      <label class="field">Head of department<input id="departmentHead" maxlength="120" placeholder="Optional"></label>
+      <label class="field">Description<textarea id="departmentDescription" maxlength="500" rows="3" placeholder="Optional department details"></textarea></label>
+      <p id="departmentFormError" class="form-error hidden" role="alert"></p>
+      <div class="dialog-actions"><button id="cancelDepartmentDialog" class="button button-quiet" type="button">Cancel</button><button class="button button-primary" type="submit">Save department <span>→</span></button></div>
+    </form>
+  </dialog>
+  <dialog id="sectionsDialog" class="student-dialog">
+    <form id="sectionsForm">
+      <div class="dialog-heading"><div><span class="eyebrow">DEPARTMENT SECTIONS</span><h2 id="sectionsTitle">Manage sections</h2><p class="muted">Add sections such as A, B, or C for this department.</p></div><button id="closeSectionsDialog" class="icon-button close-button" type="button" aria-label="Close">×</button></div>
+      <input id="sectionsDepartmentId" type="hidden">
+      <div id="sectionsList" class="history-list"></div>
+      <label class="field">New section name<input id="newSectionName" maxlength="40" placeholder="e.g. A" required></label>
+      <p id="sectionsFormError" class="form-error hidden" role="alert"></p>
+      <div class="dialog-actions"><button id="cancelSectionsDialog" class="button button-quiet" type="button">Close</button><button class="button button-primary" type="submit">Add section <span>→</span></button></div>
+    </form>
+  </dialog>
+  <dialog id="historyDialog" class="student-dialog history-dialog">
+    <div class="history-content">
+      <div class="dialog-heading"><div><span class="eyebrow">ATTENDANCE RECORD</span><h2 id="historyTitle">Student attendance</h2></div><button id="closeHistoryDialog" class="icon-button close-button" type="button" aria-label="Close">×</button></div>
+      <div id="historyRows" class="history-list"></div>
+      <div id="historyEmpty" class="empty-state hidden"><span class="empty-icon">✓</span><strong>No attendance records yet</strong></div>
+    </div>
+  </dialog>
+  <dialog id="profileDialog" class="student-dialog profile-dialog">
+    <div class="profile-content">
+      <div class="dialog-heading"><div><span class="eyebrow">STUDENT RECORD</span><h2 id="profileTitle">Student profile</h2><p id="profileSubtitle" class="muted"></p></div><button id="closeProfileDialog" class="icon-button close-button" type="button" aria-label="Close">×</button></div>
+      <div id="profileGrid" class="profile-grid"></div>
+    </div>
+  </dialog>
+  <dialog id="passwordDialog" class="student-dialog">
+    <form id="passwordForm">
+      <div class="dialog-heading"><div><span class="eyebrow">ACCOUNT SECURITY</span><h2>Change password</h2></div><button id="closePasswordDialog" class="icon-button close-button" type="button" aria-label="Close">×</button></div>
+      <label class="field">Current password<input id="currentPassword" type="password" autocomplete="current-password" required></label>
+      <label class="field">New password<input id="newPassword" type="password" autocomplete="new-password" minlength="12" maxlength="72" required><small class="field-hint">Use at least 12 characters. Changing your password signs out other sessions.</small></label>
+      <p id="passwordFormError" class="form-error hidden" role="alert"></p>
+      <div class="dialog-actions"><button id="cancelPasswordDialog" class="button button-quiet" type="button">Cancel</button><button id="savePassword" class="button button-primary" type="submit">Update password <span>→</span></button></div>
+    </form>
+  </dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

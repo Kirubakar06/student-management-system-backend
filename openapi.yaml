@@ -1,0 +1,959 @@
+openapi: 3.0.3
+info:
+  title: College Student Information System API
+  description: Department-organized college student profiles and attendance, backed by MySQL.
+  version: 1.0.0
+servers:
+  - url: http://localhost:3001
+    description: Local development server
+tags:
+  - name: Students
+    description: Student management operations
+  - name: Authentication
+    description: Account registration, login, and password management
+  - name: Users
+    description: Admin-only user management
+  - name: Departments
+    description: College department organization
+  - name: Attendance
+    description: Daily student attendance and reporting
+security:
+  - BearerAuth: []
+paths:
+  /auth/register:
+    post:
+      tags: [Authentication]
+      summary: Register a user account
+      description: New accounts always receive the user role. Admin access is assigned by an existing administrator.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '201':
+          description: Account created; bearer token returned
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409':
+          description: Email already registered
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /auth/login:
+    post:
+      tags: [Authentication]
+      summary: Log in
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Login successful; bearer token returned
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401':
+          description: Invalid email or password
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /auth/me:
+    get:
+      tags: [Authentication]
+      summary: Get the current account
+      responses:
+        '200':
+          description: Current account details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/change-password:
+    post:
+      tags: [Authentication]
+      summary: Change the current account password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: { type: string, format: password }
+                newPassword: { type: string, format: password, minLength: 12, maxLength: 72 }
+      responses:
+        '200':
+          description: Password changed; existing sessions are invalidated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /users:
+    get:
+      tags: [Users]
+      summary: List user accounts
+      description: Admin only. Password hashes are never returned.
+      responses:
+        '200':
+          description: User accounts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /users/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, minimum: 1 }
+    patch:
+      tags: [Users]
+      summary: Update a user account
+      description: Admin only. May update name, email, role, or active state. The final active admin cannot be removed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              additionalProperties: false
+              properties:
+                name: { type: string, minLength: 1, maxLength: 120 }
+                email: { type: string, format: email, maxLength: 254 }
+                role: { type: string, enum: [admin, user] }
+                isActive: { type: boolean }
+      responses:
+        '200':
+          description: User updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [Users]
+      summary: Deactivate a user account
+      description: Admin only. This is a soft delete and invalidates the user's access immediately.
+      responses:
+        '200': { $ref: '#/components/responses/MessageResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /departments:
+    get:
+      tags: [Departments]
+      summary: List departments and active student counts
+      parameters:
+        - name: includeInactive
+          in: query
+          description: Admin only. Include deactivated departments.
+          schema: { type: boolean, default: false }
+      responses:
+        '200':
+          description: Departments
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Department' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Departments]
+      summary: Create a department
+      description: Admin only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DepartmentInput' }
+      responses:
+        '201': { $ref: '#/components/responses/DepartmentResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /departments/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, minimum: 1 }
+    patch:
+      tags: [Departments]
+      summary: Update department details
+      description: Admin only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              additionalProperties: false
+              properties:
+                code: { type: string, minLength: 2, maxLength: 12 }
+                name: { type: string, minLength: 1, maxLength: 120 }
+                description: { type: string, maxLength: 500, nullable: true }
+                headName: { type: string, maxLength: 120, nullable: true }
+                isActive: { type: boolean }
+      responses:
+        '200': { $ref: '#/components/responses/DepartmentResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [Departments]
+      summary: Deactivate a department
+      description: Admin only. Existing student data is retained.
+      responses:
+        '200': { $ref: '#/components/responses/MessageResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /departments/{id}/sections:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, minimum: 1 }
+    get:
+      tags: [Departments]
+      summary: List sections for a department
+      responses:
+        '200':
+          description: Department sections
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Section' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Departments]
+      summary: Add a section to a department
+      description: Admin only. Section names are unique within a department.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SectionInput' }
+      responses:
+        '201': { $ref: '#/components/responses/SectionResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /timetable:
+    get:
+      tags: [Timetable]
+      summary: List timetable entries
+      parameters:
+        - { name: departmentId, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: sectionId, in: query, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200': { description: Timetable entries }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Timetable]
+      summary: Add a timetable entry (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TimetableInput' }
+      responses:
+        '201': { description: Timetable entry created }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /timetable/{id}:
+    delete:
+      tags: [Timetable]
+      summary: Delete a timetable entry (admin only)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200': { $ref: '#/components/responses/MessageResponse' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /staff/leaves:
+    get:
+      tags: [Staff leave]
+      summary: List leave requests (staff see their own; admins see all)
+      responses:
+        '200': { description: Leave requests }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Staff leave]
+      summary: Submit a staff leave request
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StaffLeaveInput' }
+      responses:
+        '201': { description: Leave request submitted }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /staff/leaves/{id}:
+    patch:
+      tags: [Staff leave]
+      summary: Approve or reject a leave request (admin only)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [status], properties: { status: { type: string, enum: [approved, rejected] } }, additionalProperties: false }
+      responses:
+        '200': { $ref: '#/components/responses/MessageResponse' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /reports/attendance-low:
+    get:
+      tags: [Reports]
+      summary: Find students below an attendance threshold
+      parameters:
+        - { name: threshold, in: query, schema: { type: number, minimum: 0, maximum: 100, default: 75 } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: departmentId, in: query, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200': { description: Low attendance student records }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /audit-logs:
+    get:
+      tags: [Audit]
+      summary: List staff changes (admin only)
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+      responses:
+        '200': { description: Audit records }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /attendance:
+    get:
+      tags: [Attendance]
+      summary: Get daily attendance roster
+      parameters:
+        - name: date
+          in: query
+          schema: { type: string, format: date }
+        - name: departmentId
+          in: query
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: Active students and their attendance for the selected date
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  date: { type: string, format: date }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/AttendanceRosterEntry' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Attendance]
+      summary: Save attendance for one or more students
+      description: Admin only; duplicate student/date entries are updated.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AttendanceBatch' }
+      responses:
+        '200': { $ref: '#/components/responses/MessageResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /attendance/bulk:
+    post:
+      tags: [Attendance]
+      summary: Save a daily attendance batch
+      description: Admin only. One record per student per date; existing entries are updated.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AttendanceBatch' }
+      responses:
+        '200': { $ref: '#/components/responses/MessageResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /attendance/summary:
+    get:
+      tags: [Attendance]
+      summary: Summarize attendance rates
+      parameters:
+        - name: date
+          in: query
+          schema: { type: string, format: date }
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+        - name: departmentId
+          in: query
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: Attendance totals and rate; excused records are excluded from the rate denominator
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AttendanceSummaryResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /attendance/student/{studentId}:
+    get:
+      tags: [Attendance]
+      summary: Get attendance history for one student
+      parameters:
+        - name: studentId
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Attendance history
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/AttendanceRecord' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /attendance/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, minimum: 1 }
+    patch:
+      tags: [Attendance]
+      summary: Correct an attendance record
+      description: Admin only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              additionalProperties: false
+              properties:
+                status: { type: string, enum: [present, absent, late, excused] }
+                remarks: { type: string, maxLength: 500 }
+                date: { type: string, format: date }
+      responses:
+        '200': { $ref: '#/components/responses/MessageResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [Attendance]
+      summary: Delete an attendance record
+      description: Admin only.
+      responses:
+        '200': { $ref: '#/components/responses/MessageResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /students:
+    get:
+      tags: [Students]
+      summary: Get all students
+      description: Any authenticated user.
+      parameters:
+        - name: departmentId
+          in: query
+          schema: { type: integer, minimum: 1 }
+        - name: status
+          in: query
+          schema: { type: string, enum: [active, graduated, suspended, withdrawn] }
+        - name: search
+          in: query
+          schema: { type: string, maxLength: 100 }
+      responses:
+        '200':
+          description: Students retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message, data]
+                properties:
+                  message: { type: string, example: Students retrieved successfully }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Student' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/ServerError' }
+    post:
+      tags: [Students]
+      summary: Add a new student
+      description: Admin only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewStudent' }
+      responses:
+        '201':
+          description: Student added successfully
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StudentResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Admission number or email is already assigned
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '500': { $ref: '#/components/responses/ServerError' }
+  /students/import:
+    post:
+      tags: [Students]
+      summary: Import student records from parsed CSV rows (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [students]
+              properties:
+                students:
+                  type: array
+                  minItems: 1
+                  maxItems: 1000
+                  items: { $ref: '#/components/schemas/NewStudent' }
+      responses:
+        '200': { description: Imported valid rows and returned row errors }
+        '201': { description: All rows imported }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /students/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Positive student ID
+        schema: { type: integer, minimum: 1, maximum: 4294967295 }
+    get:
+      tags: [Students]
+      summary: Get student by ID
+      responses:
+        '200':
+          description: Student found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StudentResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
+    put:
+      tags: [Students]
+      summary: Update a student
+      description: Admin only. Updates supplied fields. The body may also include a new unique student ID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StudentUpdate' }
+      responses:
+        '200':
+          description: Student updated successfully
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StudentResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Student ID, admission number, or email conflicts with another student
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '500': { $ref: '#/components/responses/ServerError' }
+    delete:
+      tags: [Students]
+      summary: Archive a student
+      description: Admin only. Marks the student withdrawn and retains attendance history.
+      responses:
+        '200':
+          description: Student archived successfully
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StudentResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    RegisterRequest:
+      type: object
+      required: [name, email, password]
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120, example: Kavin }
+        email: { type: string, format: email, maxLength: 254, example: kavin@example.com }
+        password: { type: string, format: password, minLength: 12, maxLength: 72 }
+    LoginRequest:
+      type: object
+      required: [email, password]
+      additionalProperties: false
+      properties:
+        email: { type: string, format: email, example: kavin@example.com }
+        password: { type: string, format: password }
+    AuthResponse:
+      type: object
+      required: [data, token]
+      properties:
+        message: { type: string }
+        data: { $ref: '#/components/schemas/User' }
+        token: { type: string, description: JWT bearer token valid for one hour }
+    User:
+      type: object
+      required: [id, name, email, role, isActive]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        email: { type: string, format: email }
+        role: { type: string, enum: [admin, user] }
+        isActive: { type: boolean }
+    UserResponse:
+      type: object
+      properties:
+        message: { type: string }
+        data: { $ref: '#/components/schemas/User' }
+    Message:
+      type: object
+      properties:
+        message: { type: string }
+    Department:
+      type: object
+      properties:
+        id: { type: integer }
+        code: { type: string, example: CSE }
+        name: { type: string, example: Computer Science }
+        description: { type: string, nullable: true }
+        headName: { type: string, nullable: true }
+        isActive: { type: boolean }
+        activeStudentCount: { type: integer }
+    DepartmentInput:
+      type: object
+      required: [code, name]
+      additionalProperties: false
+      properties:
+        code: { type: string, minLength: 2, maxLength: 12, pattern: '^[A-Za-z0-9-]+$' }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        description: { type: string, maxLength: 500, nullable: true }
+        headName: { type: string, maxLength: 120, nullable: true }
+    Section:
+      type: object
+      required: [id, departmentId, name]
+      properties:
+        id: { type: integer }
+        departmentId: { type: integer }
+        name: { type: string, maxLength: 40, example: A }
+    SectionInput:
+      type: object
+      required: [name]
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 40, example: A }
+    TimetableInput:
+      type: object
+      required: [sectionId, subject, dayOfWeek, startTime, endTime]
+      additionalProperties: false
+      properties:
+        sectionId: { type: integer, minimum: 1 }
+        subject: { type: string, minLength: 1, maxLength: 120 }
+        dayOfWeek: { type: integer, minimum: 1, maximum: 6, description: Monday=1 through Saturday=6 }
+        startTime: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+        endTime: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+        room: { type: string, maxLength: 80, nullable: true }
+        instructorId: { type: integer, minimum: 1, nullable: true }
+    StaffLeaveInput:
+      type: object
+      required: [leaveType, startDate, endDate]
+      additionalProperties: false
+      properties:
+        leaveType: { type: string, minLength: 1, maxLength: 40 }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        reason: { type: string, maxLength: 500, nullable: true }
+    AttendanceRosterEntry:
+      type: object
+      properties:
+        studentId: { type: integer }
+        name: { type: string }
+        admissionNo: { type: string }
+        departmentId: { type: integer }
+        departmentName: { type: string }
+        attendanceId: { type: integer, nullable: true }
+        attendanceDate: { type: string, format: date, nullable: true }
+        status: { type: string, enum: [present, absent, late, excused], nullable: true }
+        remarks: { type: string, nullable: true }
+    AttendanceRecord:
+      type: object
+      properties:
+        id: { type: integer }
+        studentId: { type: integer }
+        attendanceDate: { type: string, format: date }
+        status: { type: string, enum: [present, absent, late, excused] }
+        remarks: { type: string, nullable: true }
+        markedBy: { type: string }
+    AttendanceBatch:
+      type: object
+      required: [date, records]
+      properties:
+        date: { type: string, format: date }
+        records:
+          type: array
+          minItems: 1
+          maxItems: 1000
+          items:
+            type: object
+            required: [studentId, status]
+            properties:
+              studentId: { type: integer, minimum: 1 }
+              status: { type: string, enum: [present, absent, late, excused] }
+              remarks: { type: string, maxLength: 500 }
+    AttendanceSummaryResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            from: { type: string, format: date }
+            to: { type: string, format: date }
+            total: { type: integer }
+            present: { type: integer }
+            absent: { type: integer }
+            late: { type: integer }
+            excused: { type: integer }
+            attendanceRate: { type: number, minimum: 0, maximum: 100 }
+    Student:
+      type: object
+      required: [id, name, admissionNo, departmentId, departmentName, age, course, status]
+      properties:
+        id: { type: integer, example: 1 }
+        name: { type: string, maxLength: 120, example: Kavin }
+        admissionNo: { type: string, example: CSE-2026-001 }
+        rollNo: { type: string, nullable: true }
+        departmentId: { type: integer }
+        sectionId: { type: integer, nullable: true }
+        sectionName: { type: string, nullable: true }
+        departmentCode: { type: string }
+        departmentName: { type: string }
+        dateOfBirth: { type: string, format: date, nullable: true }
+        gender: { type: string, nullable: true }
+        bloodGroup: { type: string, enum: [A+, A-, B+, B-, AB+, AB-, O+, O-, unknown], nullable: true }
+        email: { type: string, format: email, nullable: true }
+        phone: { type: string, nullable: true }
+        address: { type: string, nullable: true }
+        permanentAddress: { type: string, nullable: true }
+        guardianName: { type: string, nullable: true }
+        guardianPhone: { type: string, nullable: true }
+        emergencyContact: { type: string, nullable: true }
+        yearOfStudy: { type: integer, nullable: true }
+        semester: { type: integer, nullable: true }
+        enrolledOn: { type: string, format: date, nullable: true }
+        age: { type: integer, minimum: 1, maximum: 120, example: 21 }
+        course: { type: string, maxLength: 120, example: B.Sc. Computer Science }
+        status: { type: string, enum: [active, graduated, suspended, withdrawn] }
+    NewStudent:
+      type: object
+      required: [name, admissionNo, departmentId, course]
+      anyOf:
+        - required: [age]
+        - required: [dateOfBirth]
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120, example: Kavin }
+        admissionNo: { type: string, minLength: 1, maxLength: 40 }
+        rollNo: { type: string, maxLength: 40 }
+        departmentId: { type: integer, minimum: 1 }
+        sectionId: { type: integer, minimum: 1, nullable: true }
+        dateOfBirth: { type: string, format: date }
+        gender: { type: string, maxLength: 30 }
+        bloodGroup: { type: string, enum: [A+, A-, B+, B-, AB+, AB-, O+, O-, unknown] }
+        email: { type: string, format: email, maxLength: 254 }
+        phone: { type: string, maxLength: 30 }
+        address: { type: string, maxLength: 500 }
+        permanentAddress: { type: string, maxLength: 500 }
+        guardianName: { type: string, maxLength: 120 }
+        guardianPhone: { type: string, maxLength: 30 }
+        emergencyContact: { type: string, maxLength: 30 }
+        yearOfStudy: { type: integer, minimum: 1, maximum: 8 }
+        semester: { type: integer, minimum: 1, maximum: 16 }
+        enrolledOn: { type: string, format: date }
+        age: { type: integer, minimum: 1, maximum: 120, example: 21 }
+        course: { type: string, minLength: 1, maxLength: 120, example: B.Sc. Computer Science }
+        status: { type: string, enum: [active, graduated, suspended, withdrawn] }
+    StudentUpdate:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        id: { type: integer, minimum: 1, maximum: 4294967295, example: 4 }
+        name: { type: string, minLength: 1, maxLength: 120, example: Arun Kumar }
+        admissionNo: { type: string, minLength: 1, maxLength: 40 }
+        rollNo: { type: string, maxLength: 40 }
+        departmentId: { type: integer, minimum: 1 }
+        sectionId: { type: integer, minimum: 1, nullable: true }
+        dateOfBirth: { type: string, format: date }
+        gender: { type: string, maxLength: 30 }
+        bloodGroup: { type: string, enum: [A+, A-, B+, B-, AB+, AB-, O+, O-, unknown] }
+        email: { type: string, format: email, maxLength: 254 }
+        phone: { type: string, maxLength: 30 }
+        address: { type: string, maxLength: 500 }
+        permanentAddress: { type: string, maxLength: 500 }
+        guardianName: { type: string, maxLength: 120 }
+        guardianPhone: { type: string, maxLength: 30 }
+        emergencyContact: { type: string, maxLength: 30 }
+        yearOfStudy: { type: integer, minimum: 1, maximum: 8 }
+        semester: { type: integer, minimum: 1, maximum: 16 }
+        enrolledOn: { type: string, format: date }
+        age: { type: integer, minimum: 1, maximum: 120, example: 22 }
+        course: { type: string, maxLength: 120, example: B.Sc. Computer Science }
+        status: { type: string, enum: [active, graduated, suspended, withdrawn] }
+    StudentResponse:
+      type: object
+      required: [message, data]
+      properties:
+        message: { type: string, example: Student found }
+        data: { $ref: '#/components/schemas/Student' }
+    Error:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string, example: Student not found }
+  responses:
+    DepartmentResponse:
+      description: Department created or updated
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message: { type: string }
+              data: { $ref: '#/components/schemas/Department' }
+    SectionResponse:
+      description: Section created
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message: { type: string }
+              data: { $ref: '#/components/schemas/Section' }
+    Unauthorized:
+      description: Missing, invalid, expired, or revoked bearer token
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: Authenticated account lacks the required role
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: Request conflicts with account or resource constraints
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    TooManyRequests:
+      description: Authentication rate limit exceeded
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    MessageResponse:
+      description: Operation completed
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Message' }
+    BadRequest:
+      description: Invalid request, ID, or validation failure
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    TooLarge:
+      description: Request body exceeds the 1 MB limit
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Student not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ServerError:
+      description: Internal server or database error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
