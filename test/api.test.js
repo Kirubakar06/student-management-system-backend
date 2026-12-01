@@ -173,8 +173,23 @@ test("Authentication, authorization, users, and student API integrate with MySQL
     });
     assert.equal(timetableWrite.status, 201);
     const timetableEntry = (await timetableWrite.json()).data;
+    assert.equal(timetableEntry.instructorName, "API Test User");
+    const customInstructorName = "Ms. Custom Staff";
+    const customInstructorWrite = await fetch(`${baseUrl}/timetable`, {
+        method: "POST", headers: { authorization: `Bearer ${adminToken}`, "content-type": "application/json" },
+        body: JSON.stringify({ sectionId: testSection.id, subject: "Custom Instructor Class", dayOfWeek: 1, startTime: "10:00", endTime: "11:00", instructorName: customInstructorName })
+    });
+    assert.equal(customInstructorWrite.status, 201);
+    assert.equal((await customInstructorWrite.json()).data.instructorName, customInstructorName);
+    const invalidInstructorNameWrite = await fetch(`${baseUrl}/timetable`, {
+        method: "POST", headers: { authorization: `Bearer ${adminToken}`, "content-type": "application/json" },
+        body: JSON.stringify({ sectionId: testSection.id, subject: "Invalid Instructor", dayOfWeek: 1, startTime: "11:00", endTime: "12:00", instructorName: "x".repeat(121) })
+    });
+    assert.equal(invalidInstructorNameWrite.status, 400);
     const timetableList = await fetch(`${baseUrl}/timetable?sectionId=${testSection.id}`, { headers: { authorization: `Bearer ${userToken}` } });
-    assert.equal((await timetableList.json()).data[0].subject, "Test Mathematics");
+    const timetableRows = (await timetableList.json()).data;
+    assert.equal(timetableRows.find(entry => entry.subject === "Test Mathematics").instructorName, "API Test User");
+    assert.equal(timetableRows.find(entry => entry.subject === "Custom Instructor Class").instructorName, customInstructorName);
 
     const leaveWrite = await fetch(`${baseUrl}/staff/leaves`, {
         method: "POST", headers: { authorization: `Bearer ${userToken}`, "content-type": "application/json" },

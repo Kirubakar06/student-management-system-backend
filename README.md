@@ -63,7 +63,7 @@ The staff dashboard includes student search and profile management, teachers, co
 | GET | `/attendance/summary` | Get present, absent, late, excused counts and rate |
 | GET | `/attendance/student/{studentId}` | Read a student's attendance history |
 | PATCH / DELETE | `/attendance/{id}` | Correct or delete an attendance record (admin only) |
-| GET / POST | `/timetable` | List timetable entries / add one (admin to add) |
+| GET / POST | `/timetable` | List timetable entries / add one with a custom instructor name (admin to add) |
 | DELETE | `/timetable/{id}` | Delete a timetable entry (admin only) |
 | GET / POST | `/staff/leaves` | List own or all staff leave requests / submit a request |
 | PATCH | `/staff/leaves/{id}` | Approve or reject a leave request (admin only) |

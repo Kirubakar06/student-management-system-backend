@@ -23,6 +23,7 @@ async function ensureStaffDatabase(pool) {
             end_time TIME NOT NULL,
             room VARCHAR(80) NULL,
             instructor_id INT UNSIGNED NULL,
+            instructor_name VARCHAR(120) NULL,
             created_by_user_id INT UNSIGNED NOT NULL,
             created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
             CONSTRAINT chk_timetable_day CHECK (day_of_week BETWEEN 1 AND 6),
@@ -32,6 +33,10 @@ async function ensureStaffDatabase(pool) {
             KEY idx_timetable_section_day (section_id, day_of_week, start_time)
         ) ENGINE=InnoDB
     `);
+    const [instructorNameColumn] = await pool.query("SHOW COLUMNS FROM timetable_entries LIKE 'instructor_name'");
+    if (!instructorNameColumn.length) {
+        await pool.query("ALTER TABLE timetable_entries ADD COLUMN instructor_name VARCHAR(120) NULL AFTER instructor_id");
+    }
     await pool.query(`
         CREATE TABLE IF NOT EXISTS staff_leaves (
             id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -87,7 +92,7 @@ function createStaffRouter(pool, authenticate, requireAdmin) {
     const dayNames = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
     const timetableSelect = `SELECT t.id, t.section_id AS sectionId, sec.name AS sectionName, d.id AS departmentId, d.code AS departmentCode, d.name AS departmentName,
         t.subject, t.day_of_week AS dayOfWeek, t.start_time AS startTime, t.end_time AS endTime, t.room,
-        t.instructor_id AS instructorId, u.name AS instructorName
+        t.instructor_id AS instructorId, COALESCE(t.instructor_name, u.name) AS instructorName
         FROM timetable_entries t JOIN sections sec ON sec.id = t.section_id JOIN departments d ON d.id = sec.department_id
         LEFT JOIN users u ON u.id = t.instructor_id`;
 
@@ -117,11 +122,13 @@ function createStaffRouter(pool, authenticate, requireAdmin) {
         const body = req.body || {};
         const sectionId = positiveId(body.sectionId);
         const instructorId = body.instructorId === undefined || body.instructorId === null || body.instructorId === "" ? null : positiveId(body.instructorId);
+        const instructorName = typeof body.instructorName === "string" ? body.instructorName.trim() || null : null;
         const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
         if (!sectionId || typeof body.subject !== "string" || !body.subject.trim() || body.subject.trim().length > 120 || !Number.isInteger(body.dayOfWeek) || body.dayOfWeek < 1 || body.dayOfWeek > 6 || !timePattern.test(body.startTime) || !timePattern.test(body.endTime) || body.startTime >= body.endTime) {
             return res.status(400).json({ message: "Provide section, subject, weekday (1–6), and valid start/end times" });
         }
         if (body.instructorId !== undefined && body.instructorId !== null && body.instructorId !== "" && !instructorId) return res.status(400).json({ message: "Invalid instructorId" });
+        if (body.instructorName !== undefined && body.instructorName !== null && (typeof body.instructorName !== "string" || body.instructorName.trim().length > 120)) return res.status(400).json({ message: "instructorName must be text of at most 120 characters" });
         if (body.room !== undefined && body.room !== null && (typeof body.room !== "string" || body.room.length > 80)) return res.status(400).json({ message: "room must be at most 80 characters" });
         try {
             const [sections] = await pool.execute("SELECT id FROM sections WHERE id = ?", [sectionId]);
@@ -130,7 +137,7 @@ function createStaffRouter(pool, authenticate, requireAdmin) {
                 const [staff] = await pool.execute("SELECT id FROM users WHERE id = ? AND is_active = 1", [instructorId]);
                 if (!staff.length) return res.status(400).json({ message: "Choose an active staff member" });
             }
-            const [result] = await pool.execute("INSERT INTO timetable_entries (section_id, subject, day_of_week, start_time, end_time, room, instructor_id, created_by_user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [sectionId, body.subject.trim(), body.dayOfWeek, `${body.startTime}:00`, `${body.endTime}:00`, body.room?.trim() || null, instructorId, req.user.id]);
+            const [result] = await pool.execute("INSERT INTO timetable_entries (section_id, subject, day_of_week, start_time, end_time, room, instructor_id, instructor_name, created_by_user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", [sectionId, body.subject.trim(), body.dayOfWeek, `${body.startTime}:00`, `${body.endTime}:00`, body.room?.trim() || null, instructorId, instructorName, req.user.id]);
             const [rows] = await pool.execute(`${timetableSelect} WHERE t.id = ?`, [result.insertId]);
             res.status(201).json({ message: "Timetable entry created", data: { ...rows[0], dayName: dayNames[rows[0].dayOfWeek] } });
         } catch (error) { next(error); }
