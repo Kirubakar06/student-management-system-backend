@@ -45,7 +45,7 @@ async function ensureDatabase() {
 
 const securityHeaders = helmet();
 app.use((req, res, next) => req.path.startsWith("/api-docs") ? next() : securityHeaders(req, res, next));
-app.use(express.json({ limit: "1mb" }));
+app.use(express.json({ limit: "5mb" }));
 app.use("/openapi.yaml", express.static(path.join(__dirname, "openapi.yaml")));
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(null, {
     swaggerOptions: { url: "/openapi.yaml" },

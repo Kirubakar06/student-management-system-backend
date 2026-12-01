@@ -1,6 +1,6 @@
 (() => {
   const tokenKey = "campusdesk.token";
-  const state = { token: sessionStorage.getItem(tokenKey), user: null, students: [], users: [], departments: [], attendance: [], lowAttendance: [], timetable: [], leaves: [], view: "overview", authMode: "login", toastTimer: null };
+  const state = { token: sessionStorage.getItem(tokenKey), user: null, students: [], users: [], departments: [], attendance: [], lowAttendance: [], timetable: [], leaves: [], view: "overview", authMode: "login", toastTimer: null, pendingStudentPhoto: null };
   const $ = selector => document.querySelector(selector);
   const $$ = selector => [...document.querySelectorAll(selector)];
 
@@ -23,6 +23,23 @@
     const payload = response.status === 204 ? null : await response.json().catch(() => null);
     if (!response.ok) throw new Error(payload?.message || `Request failed (${response.status})`);
     return payload;
+  }
+
+  async function loadStudentPhoto(studentId, image) {
+    image.dataset.studentId = String(studentId);
+    const oldUrl = image.dataset.objectUrl;
+    if (oldUrl) URL.revokeObjectURL(oldUrl);
+    image.removeAttribute("src");
+    image.classList.add("hidden");
+    try {
+      const response = await fetch(`/students/${studentId}/photo`, { headers: { Authorization: `Bearer ${state.token}` } });
+      if (!response.ok) return;
+      if (image.dataset.studentId !== String(studentId) || (image.id === "studentPhotoPreview" && state.pendingStudentPhoto)) return;
+      const url = URL.createObjectURL(await response.blob());
+      image.dataset.objectUrl = url;
+      image.src = url;
+      image.classList.remove("hidden");
+    } catch { /* Keep the photo preview empty if it cannot be loaded. */ }
   }
 
   function toast(message, isError = false) {
@@ -355,7 +372,7 @@
     const query = $("#studentSearch").value.trim().toLowerCase();
     const departmentId = $("#studentDepartmentFilter").value;
     const filtered = state.students.filter(student =>
-      `${student.name} ${student.admissionNo} ${student.rollNo || ""} ${student.course} ${student.departmentName} ${student.id}`.toLowerCase().includes(query) &&
+      `${student.name} ${student.admissionNo} ${student.rollNo || ""} ${student.course} ${student.transportMode || ""} ${student.departmentName} ${student.id}`.toLowerCase().includes(query) &&
       (!departmentId || String(student.departmentId) === departmentId)
     );
     const rows = $("#studentRows");
@@ -390,6 +407,8 @@
       courseCell.textContent = student.course;
       const studyCell = document.createElement("td");
       studyCell.textContent = student.yearOfStudy ? `Year ${student.yearOfStudy}${student.semester ? ` · Sem ${student.semester}` : ""}` : "—";
+      const transportCell = document.createElement("td");
+      transportCell.textContent = ({ hostel: "Hostel", day_scholar: "Day Scholar", college_bus: "College Bus" })[student.transportMode] || "—";
       const attendanceCell = document.createElement("td");
       attendanceCell.className = "attendance-percentage-cell";
       attendanceCell.textContent = student.attendancePercentage === null || student.attendancePercentage === undefined ? "No records" : `${student.attendancePercentage}%`;
@@ -412,7 +431,7 @@
       profileButton.textContent = "Full profile";
       profileButton.addEventListener("click", () => openStudentProfile(student));
       profileCell.append(profileButton);
-      row.append(nameCell, departmentCell, courseCell, studyCell, attendanceCell, statusCell, profileCell, historyCell);
+      row.append(nameCell, departmentCell, courseCell, studyCell, transportCell, attendanceCell, statusCell, profileCell, historyCell);
 
       if (state.user?.role === "admin") {
         const actions = document.createElement("td");
@@ -611,12 +630,16 @@
   function openStudentProfile(student) {
     $("#profileTitle").textContent = student.name;
     $("#profileSubtitle").textContent = `${student.departmentCode} · ${student.departmentName} · Admission ${student.admissionNo}`;
+    loadStudentPhoto(student.id, $("#profilePhoto"));
     const fields = [
       ["Admission number", student.admissionNo], ["Roll number", student.rollNo],
       ["Overall attendance", student.attendancePercentage === null || student.attendancePercentage === undefined ? "No records yet" : `${student.attendancePercentage}% (${student.attendedDays} of ${student.attendanceDays} days)`],
       ["Department", student.departmentName], ["Section", student.sectionName], ["Course / program", student.course],
+      ["Hostel / commute", ({ hostel: "Hostel", day_scholar: "Day Scholar", college_bus: "College Bus" })[student.transportMode]],
       ["Year of study", student.yearOfStudy], ["Semester", student.semester],
       ["Date of birth", student.dateOfBirth], ["Age", student.age], ["Gender", student.gender],
+      ["Height", student.heightCm === null || student.heightCm === undefined ? null : `${student.heightCm} cm`],
+      ["Weight", student.weightKg === null || student.weightKg === undefined ? null : `${student.weightKg} kg`],
       ["Blood group", student.bloodGroup], ["Email", student.email], ["Phone", student.phone],
       ["Current address", student.address], ["Permanent address", student.permanentAddress],
       ["Guardian name", student.guardianName], ["Guardian phone", student.guardianPhone],
@@ -869,7 +892,7 @@
   async function exportStudentsCSV() {
     try {
       const result = await api("/students");
-      const columns = [["name", "name"], ["admissionNo", "admissionNo"], ["rollNo", "rollNo"], ["departmentCode", "departmentCode"], ["sectionName", "section"], ["dateOfBirth", "dateOfBirth"], ["age", "age"], ["gender", "gender"], ["bloodGroup", "bloodGroup"], ["email", "email"], ["phone", "phone"], ["address", "address"], ["permanentAddress", "permanentAddress"], ["guardianName", "guardianName"], ["guardianPhone", "guardianPhone"], ["emergencyContact", "emergencyContact"], ["yearOfStudy", "yearOfStudy"], ["semester", "semester"], ["enrolledOn", "enrolledOn"], ["course", "course"], ["status", "status"]];
+      const columns = [["name", "name"], ["admissionNo", "admissionNo"], ["rollNo", "rollNo"], ["departmentCode", "departmentCode"], ["sectionName", "section"], ["dateOfBirth", "dateOfBirth"], ["age", "age"], ["heightCm", "heightCm"], ["weightKg", "weightKg"], ["gender", "gender"], ["bloodGroup", "bloodGroup"], ["email", "email"], ["phone", "phone"], ["address", "address"], ["permanentAddress", "permanentAddress"], ["guardianName", "guardianName"], ["guardianPhone", "guardianPhone"], ["emergencyContact", "emergencyContact"], ["yearOfStudy", "yearOfStudy"], ["semester", "semester"], ["enrolledOn", "enrolledOn"], ["course", "course"], ["transportMode", "transportMode"], ["status", "status"]];
       downloadCSV("students.csv", columns, result.data || []);
     } catch (error) { toast(error.message, true); }
   }
@@ -895,12 +918,13 @@
         }
         const student = { ...record, departmentId: department.id, sectionId };
         delete student.departmentcode; delete student.department; delete student.section;
-        for (const field of ["age", "yearofstudy", "semester"]) if (student[field] !== undefined) { const key = field === "yearofstudy" ? "yearOfStudy" : field; if (student[field] === "" && field === "age") delete student[key]; else student[key] = student[field] ? Number(student[field]) : null; delete student[field]; }
-        for (const field of ["admissionno", "rollno", "dateofbirth", "bloodgroup", "permanentaddress", "guardianname", "guardianphone", "emergencycontact", "enrolledon"]) if (student[field] !== undefined) {
-          const key = ({ admissionno: "admissionNo", rollno: "rollNo", dateofbirth: "dateOfBirth", bloodgroup: "bloodGroup", permanentaddress: "permanentAddress", guardianname: "guardianName", guardianphone: "guardianPhone", emergencycontact: "emergencyContact", enrolledon: "enrolledOn" })[field]; student[key] = student[field] || null; delete student[field];
+        for (const field of ["age", "heightcm", "weightkg", "yearofstudy", "semester"]) if (student[field] !== undefined) { const key = ({ yearofstudy: "yearOfStudy", heightcm: "heightCm", weightkg: "weightKg" })[field] || field; if (student[field] === "" && field === "age") delete student[key]; else student[key] = student[field] ? Number(student[field]) : null; delete student[field]; }
+        for (const field of ["admissionno", "rollno", "dateofbirth", "bloodgroup", "permanentaddress", "guardianname", "guardianphone", "emergencycontact", "enrolledon", "transportmode"]) if (student[field] !== undefined) {
+          const key = ({ admissionno: "admissionNo", rollno: "rollNo", dateofbirth: "dateOfBirth", bloodgroup: "bloodGroup", permanentaddress: "permanentAddress", guardianname: "guardianName", guardianphone: "guardianPhone", emergencycontact: "emergencyContact", enrolledon: "enrolledOn", transportmode: "transportMode" })[field]; student[key] = student[field] || null; delete student[field];
         }
+        if (student.transportMode) student.transportMode = student.transportMode.trim().toLowerCase().replace(/[ -]+/g, "_");
         for (const field of ["gender", "email", "phone", "address"]) if (student[field] === "") student[field] = null;
-        for (const field of ["course", "status"]) if (student[field] === "") delete student[field];
+        for (const field of ["course", "status", "transportMode"]) if (student[field] === "") delete student[field];
         students.push(student);
       }
       const result = await api("/students/import", { method: "POST", body: { students } });
@@ -922,8 +946,16 @@
 
   async function openStudentDialog(student = null) {
     $("#studentForm").reset();
+    state.pendingStudentPhoto = null;
+    const photoPreview = $("#studentPhotoPreview");
+    if (photoPreview.dataset.objectUrl) URL.revokeObjectURL(photoPreview.dataset.objectUrl);
+    delete photoPreview.dataset.objectUrl;
+    photoPreview.dataset.studentId = student ? String(student.id) : "";
+    photoPreview.classList.add("hidden");
+    photoPreview.removeAttribute("src");
     $("#studentFormError").classList.add("hidden");
     $("#studentId").value = student ? String(student.id) : "";
+    if (student) loadStudentPhoto(student.id, $("#studentPhotoPreview"));
     $("#dialogTitle").textContent = student ? "Edit student" : "Add a student";
     $("#studentName").value = student?.name || "";
     $("#studentAdmissionNo").value = student?.admissionNo || "";
@@ -933,11 +965,14 @@
     await loadDepartmentSections(student?.departmentId || "", student?.sectionId || "");
     $("#studentDob").value = student?.dateOfBirth || "";
     $("#studentAge").value = student?.age || "";
+    $("#studentHeightCm").value = student?.heightCm ?? "";
+    $("#studentWeightKg").value = student?.weightKg ?? "";
     $("#studentGender").value = student?.gender || "";
     $("#studentBloodGroup").value = student?.bloodGroup || "";
     $("#studentEmail").value = student?.email || "";
     $("#studentPhone").value = student?.phone || "";
     $("#studentCourse").value = student?.course || "";
+    $("#studentTransportMode").value = student?.transportMode || "";
     $("#studentYear").value = student?.yearOfStudy || "";
     $("#studentSemester").value = student?.semester || "";
     $("#studentEnrolledOn").value = student?.enrolledOn || "";
@@ -1066,7 +1101,7 @@
   $("#importStudentsButton").addEventListener("click", () => $("#studentsCsvFile").click());
   $("#studentsCsvFile").addEventListener("change", event => { if (event.target.files[0]) importStudentsCSV(event.target.files[0]); });
   $("#exportStudentsButton").addEventListener("click", exportStudentsCSV);
-  $("#downloadStudentTemplate").addEventListener("click", () => downloadCSV("student-import-template.csv", [["name", "name"], ["admissionNo", "admissionNo"], ["rollNo", "rollNo"], ["departmentCode", "departmentCode"], ["section", "section"], ["dateOfBirth", "dateOfBirth"], ["age", "age"], ["gender", "gender"], ["bloodGroup", "bloodGroup"], ["email", "email"], ["phone", "phone"], ["address", "address"], ["permanentAddress", "permanentAddress"], ["guardianName", "guardianName"], ["guardianPhone", "guardianPhone"], ["emergencyContact", "emergencyContact"], ["yearOfStudy", "yearOfStudy"], ["semester", "semester"], ["enrolledOn", "enrolledOn"], ["course", "course"], ["status", "status"]], []));
+  $("#downloadStudentTemplate").addEventListener("click", () => downloadCSV("student-import-template.csv", [["name", "name"], ["admissionNo", "admissionNo"], ["rollNo", "rollNo"], ["departmentCode", "departmentCode"], ["section", "section"], ["dateOfBirth", "dateOfBirth"], ["age", "age"], ["heightCm", "heightCm"], ["weightKg", "weightKg"], ["gender", "gender"], ["bloodGroup", "bloodGroup"], ["email", "email"], ["phone", "phone"], ["address", "address"], ["permanentAddress", "permanentAddress"], ["guardianName", "guardianName"], ["guardianPhone", "guardianPhone"], ["emergencyContact", "emergencyContact"], ["yearOfStudy", "yearOfStudy"], ["semester", "semester"], ["enrolledOn", "enrolledOn"], ["course", "course"], ["transportMode", "transportMode"], ["status", "status"]], []));
   $("#addDepartmentButton").addEventListener("click", () => openDepartmentDialog());
   $("#closeDepartmentDialog").addEventListener("click", () => $("#departmentDialog").close());
   $("#cancelDepartmentDialog").addEventListener("click", () => $("#departmentDialog").close());
@@ -1101,6 +1136,9 @@
       semester: $("#studentSemester").value ? Number($("#studentSemester").value) : null,
       enrolledOn: $("#studentEnrolledOn").value || null,
       course: $("#studentCourse").value.trim(),
+      transportMode: $("#studentTransportMode").value || null,
+      heightCm: $("#studentHeightCm").value ? Number($("#studentHeightCm").value) : null,
+      weightKg: $("#studentWeightKg").value ? Number($("#studentWeightKg").value) : null,
       status: $("#studentStatus").value
     };
     if (ageValue) body.age = Number(ageValue);
@@ -1113,7 +1151,8 @@
     const save = $("#saveStudent");
     save.disabled = true;
     try {
-      await api(id ? `/students/${id}` : "/students", { method: id ? "PUT" : "POST", body });
+      const saved = await api(id ? `/students/${id}` : "/students", { method: id ? "PUT" : "POST", body });
+      if (state.pendingStudentPhoto) await api(`/students/${saved.data.id}/photo`, { method: "PUT", body: { photoData: state.pendingStudentPhoto } });
       studentDialog.close();
       toast(id ? "Student details updated" : "Student added to the directory");
       await loadStudents();
@@ -1124,6 +1163,25 @@
     } finally {
       save.disabled = false;
     }
+  });
+
+  $("#studentPhotoInput").addEventListener("change", event => {
+    const file = event.target.files?.[0];
+    if (!file) { state.pendingStudentPhoto = null; return; }
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 2 * 1024 * 1024) {
+      event.target.value = "";
+      state.pendingStudentPhoto = null;
+      toast("Choose a JPG, PNG, or WebP photo up to 2 MB", true);
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      state.pendingStudentPhoto = reader.result;
+      $("#studentPhotoPreview").src = reader.result;
+      $("#studentPhotoPreview").classList.remove("hidden");
+    };
+    reader.onerror = () => toast("Could not read the selected photo", true);
+    reader.readAsDataURL(file);
   });
 
   $("#departmentForm").addEventListener("submit", async event => {

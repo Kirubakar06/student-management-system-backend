@@ -646,6 +646,45 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/ServerError' }
+  /students/{id}/photo:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Positive student ID
+        schema: { type: integer, minimum: 1, maximum: 4294967295 }
+    get:
+      tags: [Students]
+      summary: Get a student's photo
+      description: Any authenticated user. Returns the image bytes.
+      responses:
+        '200':
+          description: Student photo
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+            image/webp: { schema: { type: string, format: binary } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Students]
+      summary: Upload or replace a student's photo (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [photoData]
+              properties:
+                photoData: { type: string, description: Base64 data URL for JPG, PNG, or WebP; decoded size up to 2 MB }
+      responses:
+        '200': { $ref: '#/components/responses/MessageResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/TooLarge' }
 components:
   securitySchemes:
     BearerAuth:
@@ -824,7 +863,10 @@ components:
         semester: { type: integer, nullable: true }
         enrolledOn: { type: string, format: date, nullable: true }
         age: { type: integer, minimum: 1, maximum: 120, example: 21 }
+        heightCm: { type: number, minimum: 30, maximum: 250, nullable: true, description: Height in centimeters }
+        weightKg: { type: number, minimum: 1, maximum: 300, nullable: true, description: Weight in kilograms }
         course: { type: string, maxLength: 120, example: B.Sc. Computer Science }
+        transportMode: { type: string, enum: [hostel, day_scholar, college_bus], nullable: true, description: Student accommodation or daily commute arrangement }
         status: { type: string, enum: [active, graduated, suspended, withdrawn] }
         attendanceDays: { type: integer, description: Count of non-excused marked attendance days }
         attendedDays: { type: integer, description: Present plus late days }
@@ -856,7 +898,10 @@ components:
         semester: { type: integer, minimum: 1, maximum: 16 }
         enrolledOn: { type: string, format: date }
         age: { type: integer, minimum: 1, maximum: 120, example: 21 }
+        heightCm: { type: number, minimum: 30, maximum: 250, nullable: true, description: Height in centimeters }
+        weightKg: { type: number, minimum: 1, maximum: 300, nullable: true, description: Weight in kilograms }
         course: { type: string, minLength: 1, maxLength: 120, example: B.Sc. Computer Science }
+        transportMode: { type: string, enum: [hostel, day_scholar, college_bus], nullable: true }
         status: { type: string, enum: [active, graduated, suspended, withdrawn] }
     StudentUpdate:
       type: object
@@ -883,7 +928,10 @@ components:
         semester: { type: integer, minimum: 1, maximum: 16 }
         enrolledOn: { type: string, format: date }
         age: { type: integer, minimum: 1, maximum: 120, example: 22 }
+        heightCm: { type: number, minimum: 30, maximum: 250, nullable: true, description: Height in centimeters }
+        weightKg: { type: number, minimum: 1, maximum: 300, nullable: true, description: Weight in kilograms }
         course: { type: string, maxLength: 120, example: B.Sc. Computer Science }
+        transportMode: { type: string, enum: [hostel, day_scholar, college_bus], nullable: true }
         status: { type: string, enum: [active, graduated, suspended, withdrawn] }
     StudentResponse:
       type: object

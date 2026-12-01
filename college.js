@@ -26,7 +26,7 @@ function ageFromDate(value) {
 
 function validateStudent(body, { partial = false } = {}) {
     if (!body || typeof body !== "object" || Array.isArray(body)) return "Request body must be a JSON object";
-    const fields = ["id", "name", "admissionNo", "rollNo", "departmentId", "sectionId", "dateOfBirth", "gender", "bloodGroup", "email", "phone", "address", "permanentAddress", "guardianName", "guardianPhone", "emergencyContact", "yearOfStudy", "semester", "enrolledOn", "age", "course", "status"];
+    const fields = ["id", "name", "admissionNo", "rollNo", "departmentId", "sectionId", "dateOfBirth", "gender", "bloodGroup", "email", "phone", "address", "permanentAddress", "guardianName", "guardianPhone", "emergencyContact", "yearOfStudy", "semester", "enrolledOn", "age", "heightCm", "weightKg", "course", "transportMode", "status"];
     const unknown = Object.keys(body).filter(key => !fields.includes(key));
     if (unknown.length) return `Unexpected field(s): ${unknown.join(", ")}`;
     if (partial && !Object.keys(body).length) return "At least one student field is required";
@@ -49,6 +49,8 @@ function validateStudent(body, { partial = false } = {}) {
     if (body.sectionId !== undefined && body.sectionId !== null && body.sectionId !== "" && !positiveId(body.sectionId)) return "sectionId must be a positive integer";
     if (body.id !== undefined && !positiveId(body.id)) return "id must be a positive integer";
     if (body.age !== undefined && (!Number.isInteger(body.age) || body.age < 1 || body.age > 120)) return "age must be an integer between 1 and 120";
+    if (body.heightCm !== undefined && body.heightCm !== null && body.heightCm !== "" && (!Number.isFinite(body.heightCm) || body.heightCm < 30 || body.heightCm > 250)) return "heightCm must be a number from 30 to 250 centimeters";
+    if (body.weightKg !== undefined && body.weightKg !== null && body.weightKg !== "" && (!Number.isFinite(body.weightKg) || body.weightKg < 1 || body.weightKg > 300)) return "weightKg must be a number from 1 to 300 kilograms";
     if (body.dateOfBirth !== undefined && body.dateOfBirth !== null && body.dateOfBirth !== "") {
         if (!validDate(body.dateOfBirth) || ageFromDate(body.dateOfBirth) < 1 || ageFromDate(body.dateOfBirth) > 120) return "dateOfBirth must be a valid date for an age between 1 and 120";
     }
@@ -56,6 +58,7 @@ function validateStudent(body, { partial = false } = {}) {
     if (body.yearOfStudy !== undefined && body.yearOfStudy !== null && body.yearOfStudy !== "" && (!Number.isInteger(body.yearOfStudy) || body.yearOfStudy < 1 || body.yearOfStudy > 8)) return "yearOfStudy must be an integer from 1 to 8";
     if (body.semester !== undefined && body.semester !== null && body.semester !== "" && (!Number.isInteger(body.semester) || body.semester < 1 || body.semester > 16)) return "semester must be an integer from 1 to 16";
     if (body.status !== undefined && !STUDENT_STATUSES.has(body.status)) return "status must be active, graduated, suspended, or withdrawn";
+    if (body.transportMode !== undefined && body.transportMode !== null && body.transportMode !== "" && !["hostel", "day_scholar", "college_bus"].includes(body.transportMode)) return "transportMode must be hostel, day_scholar, or college_bus";
     return null;
 }
 
@@ -81,6 +84,9 @@ function studentValues(body, partial = false) {
         semester: ["semester", value => value || null],
         enrolledOn: ["enrolled_on", value => value || null],
         course: ["course", value => value.trim()],
+        transportMode: ["transport_mode", value => value || null],
+        heightCm: ["height_cm", value => value === "" ? null : value],
+        weightKg: ["weight_kg", value => value === "" ? null : value],
         status: ["status", value => value]
     };
     for (const [key, [column, convert]] of Object.entries(mapping)) {
@@ -158,7 +164,12 @@ async function ensureCollegeDatabase(pool) {
         year_of_study: "TINYINT UNSIGNED NULL",
         semester: "TINYINT UNSIGNED NULL",
         enrolled_on: "DATE NULL",
-        status: "ENUM('active', 'graduated', 'suspended', 'withdrawn') NOT NULL DEFAULT 'active'"
+        height_cm: "DECIMAL(5,2) NULL",
+        weight_kg: "DECIMAL(5,2) NULL",
+        photo_data: "MEDIUMBLOB NULL",
+        photo_mime: "VARCHAR(30) NULL",
+        status: "ENUM('active', 'graduated', 'suspended', 'withdrawn') NOT NULL DEFAULT 'active'",
+        transport_mode: "ENUM('hostel', 'day_scholar', 'college_bus') NULL"
     };
     for (const [column, definition] of Object.entries(studentColumns)) {
         const [found] = await pool.execute(
@@ -258,7 +269,7 @@ function createCollegeRouter(pool, authenticate, requireAdmin) {
     const studentSelect = `SELECT s.id, s.name, s.admission_no AS admissionNo, s.roll_no AS rollNo, s.department_id AS departmentId, s.section_id AS sectionId, sec.name AS sectionName,
         d.code AS departmentCode, d.name AS departmentName, s.date_of_birth AS dateOfBirth, s.gender, s.blood_group AS bloodGroup,
         s.email, s.phone, s.address, s.permanent_address AS permanentAddress, s.guardian_name AS guardianName, s.guardian_phone AS guardianPhone, s.emergency_contact AS emergencyContact,
-        s.year_of_study AS yearOfStudy, s.semester, s.enrolled_on AS enrolledOn, s.age, s.course, s.status,
+        s.year_of_study AS yearOfStudy, s.semester, s.enrolled_on AS enrolledOn, s.age, CAST(s.height_cm AS DOUBLE) AS heightCm, CAST(s.weight_kg AS DOUBLE) AS weightKg, s.course, s.transport_mode AS transportMode, s.status,
         COALESCE(attendance_totals.attendanceDays, 0) AS attendanceDays,
         COALESCE(attendance_totals.attendedDays, 0) AS attendedDays,
         CASE WHEN attendance_totals.attendanceDays > 0 THEN ROUND(100 * attendance_totals.attendedDays / attendance_totals.attendanceDays, 1) ELSE NULL END AS attendancePercentage,
@@ -407,6 +418,33 @@ function createCollegeRouter(pool, authenticate, requireAdmin) {
             const [rows] = await pool.execute(`${studentSelect} WHERE s.id = ?`, [id]);
             if (!rows.length) return res.status(404).json({ message: "Student not found" });
             res.status(200).json({ message: "Student found", data: rows[0] });
+        } catch (error) { next(error); }
+    });
+
+    router.get("/students/:id/photo", authenticate, async (req, res, next) => {
+        const id = positiveId(req.params.id);
+        if (!id) return res.status(400).json({ message: "Invalid student ID" });
+        try {
+            const [rows] = await pool.execute("SELECT photo_data AS photoData, photo_mime AS photoMime FROM students WHERE id = ?", [id]);
+            if (!rows.length) return res.status(404).json({ message: "Student not found" });
+            if (!rows[0].photoData) return res.status(404).json({ message: "Student photo not found" });
+            res.set("Content-Type", rows[0].photoMime || "image/jpeg");
+            res.set("Cache-Control", "private, max-age=300");
+            res.send(rows[0].photoData);
+        } catch (error) { next(error); }
+    });
+
+    router.put("/students/:id/photo", authenticate, requireAdmin, async (req, res, next) => {
+        const id = positiveId(req.params.id);
+        if (!id) return res.status(400).json({ message: "Invalid student ID" });
+        const match = typeof req.body?.photoData === "string" && req.body.photoData.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})$/);
+        if (!match) return res.status(400).json({ message: "Upload a JPG, PNG, or WebP photo" });
+        const image = Buffer.from(match[2], "base64");
+        if (!image.length || image.length > 2 * 1024 * 1024) return res.status(400).json({ message: "Student photo must be 2 MB or smaller" });
+        try {
+            const [result] = await pool.execute("UPDATE students SET photo_data = ?, photo_mime = ? WHERE id = ?", [image, match[1], id]);
+            if (!result.affectedRows) return res.status(404).json({ message: "Student not found" });
+            res.status(200).json({ message: "Student photo updated successfully" });
         } catch (error) { next(error); }
     });
 
