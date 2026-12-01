@@ -48,14 +48,20 @@
       <a class="brand" href="#overview"><span class="brand-mark">C</span> CampusDesk</a>
       <div class="workspace-label">WORKSPACE</div>
       <nav class="side-nav" aria-label="Main navigation">
-        <button class="nav-link active" type="button" data-view="overview"><span class="nav-icon">◫</span> Overview</button>
+        <button class="nav-link active" type="button" data-view="overview"><span class="nav-icon">◫</span> Dashboard</button>
         <button class="nav-link" type="button" data-view="students"><span class="nav-icon">▤</span> Students</button>
+        <button class="nav-link" type="button" data-view="teachers"><span class="nav-icon">♙</span> Teachers</button>
+        <button class="nav-link" type="button" data-view="courses"><span class="nav-icon">▱</span> Courses</button>
         <button class="nav-link" type="button" data-view="attendance"><span class="nav-icon">✓</span> Attendance</button>
+        <button class="nav-link" type="button" data-view="fees"><span class="nav-icon">＄</span> Fees</button>
+        <button class="nav-link" type="button" data-view="exams"><span class="nav-icon">▧</span> Exams &amp; Results</button>
         <button id="departmentsNav" class="nav-link" type="button" data-view="departments"><span class="nav-icon">⌂</span> Departments</button>
         <button id="usersNav" class="nav-link hidden" type="button" data-view="users"><span class="nav-icon">♧</span> User access</button>
         <button class="nav-link" type="button" data-view="timetable"><span class="nav-icon">▦</span> Timetable</button>
         <button class="nav-link" type="button" data-view="leave"><span class="nav-icon">◷</span> Staff leave</button>
         <button class="nav-link" type="button" data-view="reports"><span class="nav-icon">▥</span> Reports</button>
+        <button class="nav-link" type="button" data-view="notifications"><span class="nav-icon">♧</span> Notifications <span id="notificationBadge" class="nav-badge hidden">0</span></button>
+        <button class="nav-link" type="button" data-view="settings"><span class="nav-icon">⚙</span> Settings</button>
         <button id="auditNav" class="nav-link admin-only" type="button" data-view="audit"><span class="nav-icon">▤</span> Audit log</button>
       </nav>
       <div class="sidebar-bottom">
@@ -101,6 +107,42 @@
           <div class="attendance-filters"><label class="filter-label">Attendance date<input id="attendanceDate" type="date"></label><label class="filter-label">Department<select id="attendanceDepartmentFilter"><option value="">All departments</option></select></label><button id="refreshAttendance" class="button button-quiet" type="button">↻ <span>Load</span></button></div>
           <div class="attendance-stats"><article class="mini-stat"><span>Present</span><strong id="presentCount">0</strong></article><article class="mini-stat"><span>Absent</span><strong id="absentCount">0</strong></article><article class="mini-stat"><span>Late</span><strong id="lateCount">0</strong></article><article class="mini-stat"><span>Excused</span><strong id="excusedCount">0</strong></article><article class="mini-stat rate-mini"><span>Attendance rate</span><strong id="dailyRate">0%</strong></article></div>
           <section class="panel table-panel"><div class="table-scroll"><table><thead><tr><th>STUDENT</th><th>DEPARTMENT</th><th>ATTENDANCE</th><th>NOTE</th></tr></thead><tbody id="attendanceRows"></tbody></table></div><div id="attendanceEmpty" class="empty-state hidden"><span class="empty-icon">✓</span><strong>No active students in this department</strong></div><div class="table-footer"><span id="attendanceResults">0 students</span><span>One record per student per day</span></div></section>
+        </section>
+
+        <section id="teachersView" class="view hidden">
+          <div class="page-title-row"><div><span class="eyebrow">PEOPLE</span><h1>Teachers</h1><p class="muted">Manage teaching staff and department assignments.</p></div></div>
+          <form id="teacherForm" class="panel campus-form admin-only"><label class="field">Teacher name<input id="teacherName" maxlength="120" required></label><label class="field">Email<input id="teacherEmail" type="email" maxlength="254"></label><label class="field">Phone<input id="teacherPhone" maxlength="30"></label><label class="field">Designation<input id="teacherDesignation" maxlength="80" placeholder="Lecturer"></label><label class="field">Department<select id="teacherDepartment"></select></label><button class="button button-primary" type="submit">Add teacher</button></form>
+          <section class="panel table-panel"><div class="table-scroll"><table><thead><tr><th>TEACHER</th><th>DESIGNATION</th><th>DEPARTMENT</th><th>EMAIL</th><th>PHONE</th><th class="admin-only">ACTION</th></tr></thead><tbody id="teacherRows"></tbody></table></div><div id="teachersEmpty" class="empty-state hidden"><strong>No teachers added</strong></div></section>
+        </section>
+
+        <section id="coursesView" class="view hidden">
+          <div class="page-title-row"><div><span class="eyebrow">ACADEMICS</span><h1>Courses</h1><p class="muted">Maintain course catalog by department.</p></div></div>
+          <form id="courseForm" class="panel campus-form admin-only"><label class="field">Course code<input id="courseCode" maxlength="30" required></label><label class="field">Course name<input id="courseName" maxlength="120" required></label><label class="field">Department<select id="courseDepartment" required></select></label><label class="field">Credits<input id="courseCredits" type="number" min="1" max="30" value="3" required></label><button class="button button-primary" type="submit">Add course</button></form>
+          <section class="panel table-panel"><div class="table-scroll"><table><thead><tr><th>CODE</th><th>COURSE</th><th>DEPARTMENT</th><th>CREDITS</th><th class="admin-only">ACTION</th></tr></thead><tbody id="courseRows"></tbody></table></div><div id="coursesEmpty" class="empty-state hidden"><strong>No courses added</strong></div></section>
+        </section>
+
+        <section id="feesView" class="view hidden">
+          <div class="page-title-row"><div><span class="eyebrow">ACCOUNTS</span><h1>Fees</h1><p class="muted">Create student fee records and track payments.</p></div></div>
+          <form id="feeForm" class="panel campus-form admin-only"><label class="field">Student<select id="feeStudent" required></select></label><label class="field">Fee title<input id="feeTitle" maxlength="120" placeholder="Tuition fee" required></label><label class="field">Amount<input id="feeAmount" type="number" min="0.01" step="0.01" required></label><label class="field">Due date<input id="feeDueDate" type="date"></label><button class="button button-primary" type="submit">Add fee</button></form>
+          <section class="panel table-panel"><div class="table-scroll"><table><thead><tr><th>STUDENT</th><th>FEE</th><th>AMOUNT</th><th>PAID</th><th>DUE DATE</th><th>STATUS</th><th class="admin-only">UPDATE PAYMENT</th></tr></thead><tbody id="feeRows"></tbody></table></div><div id="feesEmpty" class="empty-state hidden"><strong>No fee records</strong></div></section>
+        </section>
+
+        <section id="examsView" class="view hidden">
+          <div class="page-title-row"><div><span class="eyebrow">ASSESSMENT</span><h1>Exams &amp; Results</h1><p class="muted">Schedule exams and record student marks.</p></div></div>
+          <form id="examForm" class="panel campus-form admin-only"><label class="field">Exam name<input id="examName" maxlength="120" required></label><label class="field">Course<select id="examCourse" required></select></label><label class="field">Exam date<input id="examDate" type="date"></label><label class="field">Maximum marks<input id="examMaxMarks" type="number" min="1" step="0.01" required></label><button class="button button-primary" type="submit">Add exam</button></form>
+          <form id="resultForm" class="panel campus-form admin-only"><label class="field">Exam<select id="resultExam" required></select></label><label class="field">Student<select id="resultStudent" required></select></label><label class="field">Marks<input id="resultMarks" type="number" min="0" step="0.01" required></label><label class="field">Grade<input id="resultGrade" maxlength="10" placeholder="A"></label><button class="button button-primary" type="submit">Save result</button></form>
+          <section class="panel table-panel"><div class="table-scroll"><table><thead><tr><th>STUDENT</th><th>EXAM</th><th>COURSE</th><th>MARKS</th><th>MAXIMUM</th><th>GRADE</th></tr></thead><tbody id="resultRows"></tbody></table></div><div id="resultsEmpty" class="empty-state hidden"><strong>No results recorded</strong></div></section>
+        </section>
+
+        <section id="notificationsView" class="view hidden">
+          <div class="page-title-row"><div><span class="eyebrow">CAMPUS UPDATES</span><h1>Notifications</h1><p class="muted">Read announcements and updates from administrators.</p></div></div>
+          <form id="notificationForm" class="panel campus-form admin-only"><label class="field">Title<input id="notificationTitle" maxlength="160" required></label><label class="field span-two">Message<textarea id="notificationMessage" maxlength="1000" rows="2" required></textarea></label><button class="button button-primary" type="submit">Publish notification</button></form>
+          <div id="notificationList" class="notification-list"></div><div id="notificationsEmpty" class="empty-state hidden"><strong>No notifications</strong></div>
+        </section>
+
+        <section id="settingsView" class="view hidden">
+          <div class="page-title-row"><div><span class="eyebrow">YOUR WORKSPACE</span><h1>Settings</h1><p class="muted">Choose how your workspace looks and sends updates.</p></div></div>
+          <form id="settingsForm" class="panel settings-form"><label class="field">Theme<select id="settingsTheme"><option value="light">Light</option><option value="dark">Dark</option><option value="system">System</option></select></label><label class="settings-check"><input id="settingsNotifications" type="checkbox"> Enable notifications</label><p id="settingsMessage" class="form-error hidden" role="status"></p><button class="button button-primary" type="submit">Save settings</button><button id="settingsPasswordButton" class="button button-quiet" type="button">Change password</button></form>
         </section>
 
         <section id="timetableView" class="view hidden">

@@ -8,6 +8,8 @@ const mysql = require("mysql2/promise");
 const { createAuthRouter, createAuthMiddleware, requireRole, ensureBootstrapAdmin } = require("./auth");
 const { ensureCollegeDatabase, createCollegeRouter, validateStudent, positiveId } = require("./college");
 const { ensureStaffDatabase, createStaffRouter } = require("./staff");
+const { ensureCampusDatabase, syncLegacyTeachers, createCampusRouter } = require("./campus");
+const { ensureRecordsDatabase, createRecordsRouter } = require("./records");
 
 const app = express();
 const port = Number(process.env.PORT || 3001);
@@ -53,12 +55,22 @@ app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(null, {
 }));
 app.use(express.static(path.join(__dirname, "public")));
 
-if (jwtSecret) app.use(createAuthRouter(pool, jwtSecret));
+if (jwtSecret) {
+    const authRouter = createAuthRouter(pool, jwtSecret);
+    app.use(authRouter);
+    app.use("/api", authRouter);
+}
 
 const authenticate = createAuthMiddleware(pool, jwtSecret || "missing-jwt-secret");
 const requireAdmin = requireRole("admin");
-app.use(createCollegeRouter(pool, authenticate, requireAdmin));
-app.use(createStaffRouter(pool, authenticate, requireAdmin));
+const collegeRouter = createCollegeRouter(pool, authenticate, requireAdmin);
+const staffRouter = createStaffRouter(pool, authenticate, requireAdmin);
+const campusRouter = createCampusRouter(pool, authenticate, requireAdmin);
+const recordsRouter = createRecordsRouter(pool, authenticate, requireAdmin);
+for (const router of [collegeRouter, staffRouter, campusRouter, recordsRouter]) {
+    app.use(router);
+    app.use("/api", router);
+}
 
 async function initializeDatabase() {
     await pool.query(`
@@ -80,6 +92,8 @@ async function initializeDatabase() {
     }
     await ensureCollegeDatabase(pool);
     await ensureStaffDatabase(pool);
+    await ensureCampusDatabase(pool);
+    await ensureRecordsDatabase(pool);
 }
 
 app.use((req, res) => res.status(404).json({ message: "Route not found" }));
@@ -106,6 +120,7 @@ async function start() {
         await ensureDatabase();
         await initializeDatabase();
         await ensureBootstrapAdmin(pool);
+        await syncLegacyTeachers(pool);
         await pool.query("SELECT 1");
         app.listen(port, () => {
             console.log(`MySQL connected. Server running at http://localhost:${port}`);

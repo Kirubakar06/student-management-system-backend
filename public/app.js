@@ -93,6 +93,7 @@
       loadStudents();
       loadAttendance();
       loadAttendanceSummary();
+      loadNotifications();
       if (user.role === "admin") loadUsers();
     });
   }
@@ -102,12 +103,18 @@
     state.view = view;
     $$(".view").forEach(element => element.classList.toggle("hidden", element.id !== `${view}View`));
     $$(".nav-link").forEach(element => element.classList.toggle("active", element.dataset.view === view));
-    const labels = { overview: "Overview", students: "Students", attendance: "Attendance", timetable: "Timetable", leave: "Staff leave", reports: "Reports", departments: "Departments", users: "User access", audit: "Audit log" };
+    const labels = { overview: "Dashboard", students: "Students", teachers: "Teachers", courses: "Courses", attendance: "Attendance", fees: "Fees", exams: "Exams & Results", timetable: "Timetable", leave: "Staff leave", reports: "Reports", notifications: "Notifications", settings: "Settings", departments: "Departments", users: "User access", audit: "Audit log" };
     $("#pageCrumb").textContent = labels[view] || "Overview";
     if (view === "timetable") loadTimetable();
     if (view === "leave") loadLeaves();
     if (view === "reports") loadLowAttendance();
     if (view === "audit") loadAudit();
+    if (view === "teachers") loadTeachers();
+    if (view === "courses") loadCourses();
+    if (view === "fees") loadFees();
+    if (view === "exams") loadExamsAndResults();
+    if (view === "notifications") loadNotifications();
+    if (view === "settings") loadSettings();
   }
 
   async function loadDepartments() {
@@ -889,6 +896,34 @@
     } catch (error) { toast(error.message, true); }
   }
 
+  function fillCampusSelect(selector, items, placeholder, label) {
+    const select = $(selector); select.replaceChildren();
+    const empty = document.createElement("option"); empty.value = ""; empty.textContent = placeholder; select.append(empty);
+    items.forEach(item => { const option = document.createElement("option"); option.value = String(item.id); option.textContent = label(item); select.append(option); });
+  }
+  function campusCell(row, value) { const cell = document.createElement("td"); cell.textContent = value === null || value === undefined || value === "" ? "—" : String(value); row.append(cell); return cell; }
+  function campusAction(row, label, action) { const cell = document.createElement("td"); cell.className = "admin-only"; cell.classList.toggle("hidden", state.user?.role !== "admin"); const button = document.createElement("button"); button.type = "button"; button.className = "text-button"; button.textContent = label; button.addEventListener("click", action); cell.append(button); row.append(cell); }
+
+  async function loadTeachers() {
+    try { const result = await api("/teachers"); const rows = $("#teacherRows"); rows.replaceChildren(); (result.data || []).forEach(item => { const row = document.createElement("tr"); campusCell(row,item.name);campusCell(row,item.designation);campusCell(row,item.departmentName);campusCell(row,item.email);campusCell(row,item.phone);campusAction(row,"Delete",async()=>{if(!confirm(`Delete ${item.name}?`))return;try{await api(`/teachers/${item.id}`,{method:"DELETE"});loadTeachers();}catch(e){toast(e.message,true);}});rows.append(row); }); $("#teachersEmpty").classList.toggle("hidden",rows.children.length>0); fillCampusSelect("#teacherDepartment",state.departments,"No department",item=>item.name); } catch(e){toast(e.message,true);}
+  }
+  async function loadCourses() {
+    try { const result=await api("/courses");const rows=$("#courseRows");rows.replaceChildren();(result.data||[]).forEach(item=>{const row=document.createElement("tr");campusCell(row,item.code);campusCell(row,item.name);campusCell(row,item.departmentName);campusCell(row,item.credits);campusAction(row,"Delete",async()=>{if(!confirm(`Delete course ${item.code}?`))return;try{await api(`/courses/${item.id}`,{method:"DELETE"});loadCourses();}catch(e){toast(e.message,true);}});rows.append(row);});$("#coursesEmpty").classList.toggle("hidden",rows.children.length>0);fillCampusSelect("#courseDepartment",state.departments.filter(d=>d.isActive),"Choose department",d=>d.name);fillCampusSelect("#examCourse",result.data||[],"Choose course",c=>`${c.code} · ${c.name}`);}catch(e){toast(e.message,true);}
+  }
+  async function loadFees() {
+    try { if(!state.students.length) await loadStudents();const result=await api("/fees");const rows=$("#feeRows");rows.replaceChildren();(result.data||[]).forEach(item=>{const row=document.createElement("tr");campusCell(row,`${item.studentName} · ${item.admissionNo}`);campusCell(row,item.title);campusCell(row,`₹${Number(item.amount).toFixed(2)}`);campusCell(row,`₹${Number(item.amountPaid).toFixed(2)}`);campusCell(row,item.dueDate);campusCell(row,item.status);const cell=document.createElement("td");cell.className="admin-only";cell.classList.toggle("hidden",state.user?.role!=="admin");const input=document.createElement("input");input.type="number";input.min="0";input.max=String(item.amount);input.step="0.01";input.value=String(item.amountPaid);input.className="small-select";const button=document.createElement("button");button.type="button";button.className="text-button";button.textContent="Save";button.addEventListener("click",async()=>{try{await api(`/fees/${item.id}`,{method:"PATCH",body:{amountPaid:Number(input.value)}});loadFees();}catch(e){toast(e.message,true);}});cell.append(input,button);row.append(cell);rows.append(row);});$("#feesEmpty").classList.toggle("hidden",rows.children.length>0);fillCampusSelect("#feeStudent",state.students.filter(s=>s.status==="active"),"Choose student",s=>`${s.name} · ${s.admissionNo}`);}catch(e){toast(e.message,true);}
+  }
+  async function loadExamsAndResults() {
+    try { if(!state.students.length)await loadStudents();const[examResult,resultResult]=await Promise.all([api("/exams"),api("/results")]);const exams=examResult.data||[],rows=$("#resultRows");rows.replaceChildren();(resultResult.data||[]).forEach(item=>{const row=document.createElement("tr");campusCell(row,`${item.studentName} · ${item.admissionNo}`);campusCell(row,item.examName);campusCell(row,item.courseCode);campusCell(row,item.marks);campusCell(row,item.maxMarks);campusCell(row,item.grade);rows.append(row);});$("#resultsEmpty").classList.toggle("hidden",rows.children.length>0);fillCampusSelect("#examCourse",(await api("/courses")).data||[],"Choose course",c=>`${c.code} · ${c.name}`);fillCampusSelect("#resultExam",exams,"Choose exam",e=>`${e.name} · ${e.courseCode}`);fillCampusSelect("#resultStudent",state.students.filter(s=>s.status==="active"),"Choose student",s=>`${s.name} · ${s.admissionNo}`);}catch(e){toast(e.message,true);}
+  }
+  async function loadNotifications() {
+    try {const result=await api("/notifications"),notices=result.data||[],list=$("#notificationList");list.replaceChildren();const unread=notices.filter(n=>!n.isRead).length;$("#notificationBadge").textContent=String(unread);$("#notificationBadge").classList.toggle("hidden",unread===0);notices.forEach(item=>{const card=document.createElement("article");card.className=`panel notification-card${item.isRead?"":" notification-unread"}`;const title=document.createElement("h3");title.textContent=item.title;const message=document.createElement("p");message.textContent=item.message;const date=document.createElement("small");date.textContent=new Date(item.createdAt).toLocaleString();card.append(title,message,date);if(!item.isRead){const button=document.createElement("button");button.className="text-button";button.type="button";button.textContent="Mark as read";button.addEventListener("click",async()=>{try{await api(`/notifications/${item.id}/read`,{method:"PATCH",body:{}});loadNotifications();}catch(e){toast(e.message,true);}});card.append(button);}list.append(card);});$("#notificationsEmpty").classList.toggle("hidden",notices.length>0);}catch(e){toast(e.message,true);}
+  }
+  async function loadSettings() {
+    try{const result=await api("/settings");$("#settingsTheme").value=result.data.theme;$("#settingsNotifications").checked=Boolean(result.data.notificationsEnabled);applyTheme(result.data.theme);}catch(e){toast(e.message,true);}
+  }
+  function applyTheme(theme){document.documentElement.dataset.theme=theme==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):theme;}
+
   async function exportStudentsCSV() {
     try {
       const result = await api("/students");
@@ -1061,6 +1096,15 @@
   });
   $$(".nav-link").forEach(button => button.addEventListener("click", () => setView(button.dataset.view)));
   $$("[data-go]").forEach(button => button.addEventListener("click", () => setView(button.dataset.go)));
+  $("#teacherForm").addEventListener("submit", async event => { event.preventDefault(); try { await api("/teachers", { method:"POST", body:{ name:$("#teacherName").value.trim(), email:$("#teacherEmail").value.trim()||null, phone:$("#teacherPhone").value.trim()||null, designation:$("#teacherDesignation").value.trim()||null, departmentId:$("#teacherDepartment").value?Number($("#teacherDepartment").value):null } }); event.target.reset(); toast("Teacher added"); await loadTeachers(); } catch(e){toast(e.message,true);} });
+  $("#courseForm").addEventListener("submit", async event => { event.preventDefault(); try { await api("/courses", { method:"POST", body:{ code:$("#courseCode").value.trim(), name:$("#courseName").value.trim(), departmentId:Number($("#courseDepartment").value), credits:Number($("#courseCredits").value) } }); event.target.reset(); $("#courseCredits").value="3"; toast("Course added"); await loadCourses(); } catch(e){toast(e.message,true);} });
+  $("#feeForm").addEventListener("submit", async event => { event.preventDefault(); try { await api("/fees", { method:"POST", body:{ studentId:Number($("#feeStudent").value), title:$("#feeTitle").value.trim(), amount:Number($("#feeAmount").value), dueDate:$("#feeDueDate").value||null } }); event.target.reset(); toast("Fee record added"); await loadFees(); } catch(e){toast(e.message,true);} });
+  $("#examForm").addEventListener("submit", async event => { event.preventDefault(); try { await api("/exams", { method:"POST", body:{ name:$("#examName").value.trim(), courseId:Number($("#examCourse").value), examDate:$("#examDate").value||null, maxMarks:Number($("#examMaxMarks").value) } }); event.target.reset(); toast("Exam added"); await loadExamsAndResults(); } catch(e){toast(e.message,true);} });
+  $("#resultForm").addEventListener("submit", async event => { event.preventDefault(); try { await api(`/results/${$("#resultExam").value}/${$("#resultStudent").value}`, { method:"PUT", body:{ marks:Number($("#resultMarks").value), grade:$("#resultGrade").value.trim()||null } }); event.target.reset(); toast("Result saved"); await loadExamsAndResults(); } catch(e){toast(e.message,true);} });
+  $("#notificationForm").addEventListener("submit", async event => { event.preventDefault(); try { await api("/notifications", { method:"POST", body:{ title:$("#notificationTitle").value.trim(), message:$("#notificationMessage").value.trim() } }); event.target.reset(); toast("Notification published"); await loadNotifications(); } catch(e){toast(e.message,true);} });
+  $("#settingsForm").addEventListener("submit", async event => { event.preventDefault(); try { const settings={theme:$("#settingsTheme").value,notificationsEnabled:$("#settingsNotifications").checked}; await api("/settings",{method:"PUT",body:settings}); applyTheme(settings.theme); $("#settingsMessage").textContent="Settings saved"; $("#settingsMessage").classList.remove("hidden"); } catch(e){$("#settingsMessage").textContent=e.message;$("#settingsMessage").classList.remove("hidden");} });
+  $("#settingsTheme").addEventListener("change", event=>applyTheme(event.target.value));
+  $("#settingsPasswordButton").addEventListener("click",()=>$("#changePasswordButton").click());
   $("#overviewAddButton").addEventListener("click", () => openStudentDialog());
   $("#studentsAddButton").addEventListener("click", () => openStudentDialog());
   $("#refreshStudents").addEventListener("click", loadStudents);

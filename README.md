@@ -36,7 +36,7 @@ New registrations always receive the `user` role. An admin can grant admin acces
 - OpenAPI YAML: http://localhost:3001/openapi.yaml
 - MySQL connection test: run `npm run db:test`; it checks connectivity and prepares the database and tables. `npm start` performs the same readiness check before listening.
 
-The staff dashboard includes student search and profile management, department and section administration, daily attendance marking, timetable management, staff leave requests, low-attendance reports, CSV import/export for Excel, and an admin audit log. Admins can upload or replace a JPG, PNG, or WebP student photo (up to 2 MB) from the student form; authenticated staff can view it in the student profile. Staff can request leave; admins review requests and manage timetable entries. Use the CSV template button for imports; the `departmentCode` column accepts the department code or name and `section` accepts the section name. Valid rows are imported and invalid rows are returned with their spreadsheet row numbers.
+The staff dashboard includes student search and profile management, teachers, courses, student fees and payments, exams and results, notifications, account settings, department and section administration, daily attendance marking, timetable management, staff leave requests, low-attendance reports, CSV import/export for Excel, and an admin audit log. Admins can upload or replace a JPG, PNG, or WebP student photo (up to 2 MB) from the student form; authenticated staff can view it in the student profile. Staff can request leave; admins manage campus records and review leave requests. Use the CSV template button for imports; the `departmentCode` column accepts the department code or name and `section` accepts the section name. Valid rows are imported and invalid rows are returned with their spreadsheet row numbers.
 
 ## API endpoints
 
@@ -47,6 +47,13 @@ The staff dashboard includes student search and profile management, department a
 | POST | `/students` | Create a student profile |
 | PUT | `/students/{id}` | Update supplied profile fields |
 | DELETE | `/students/{id}` | Archive a student as withdrawn; keeps attendance history |
+| GET / POST / DELETE | `/teachers` | List, add, or remove teacher records (admin to change) |
+| GET / POST / DELETE | `/courses` | List, add, or remove department courses (admin to change) |
+| GET / POST / PATCH | `/fees` | List student fees, add a fee, or update amount paid (admin to change) |
+| GET / POST | `/exams` | List exams / add an exam (admin to add) |
+| GET / PUT | `/results` | List results / record or update student marks (admin to update) |
+| GET / POST / PATCH | `/notifications` | List announcements, publish one, or mark it read |
+| GET / PUT | `/settings` | Read or save personal workspace settings |
 | GET / POST | `/departments` | List departments / add a department (admin to add) |
 | PATCH / DELETE | `/departments/{id}` | Edit / deactivate a department (admin only) |
 | GET / POST | `/departments/{id}/sections` | List / add sections within a department (admin to add) |

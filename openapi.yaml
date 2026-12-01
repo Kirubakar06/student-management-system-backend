@@ -4,8 +4,10 @@ info:
   description: Department-organized college student profiles and attendance, backed by MySQL.
   version: 1.0.0
 servers:
+  - url: http://localhost:3001/api
+    description: EDUCARE frontend API base
   - url: http://localhost:3001
-    description: Local development server
+    description: Local API root
 tags:
   - name: Students
     description: Student management operations
@@ -685,6 +687,305 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '413': { $ref: '#/components/responses/TooLarge' }
+  /teachers:
+    get:
+      tags: [Teachers]
+      summary: List teachers
+      responses:
+        '200': { description: Teacher records }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Teachers]
+      summary: Add a teacher (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 120 }
+                email: { type: string, format: email }
+                phone: { type: string, maxLength: 30 }
+                designation: { type: string, maxLength: 80 }
+                departmentId: { type: integer, nullable: true }
+      responses:
+        '201': { description: Teacher added }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /teachers/{id}:
+    delete:
+      tags: [Teachers]
+      summary: Delete a teacher (admin only)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200': { description: Teacher deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /courses:
+    get:
+      tags: [Courses]
+      summary: List courses
+      responses:
+        '200': { description: Course catalog }
+    post:
+      tags: [Courses]
+      summary: Add a course (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, name, departmentId, credits]
+              properties:
+                code: { type: string, maxLength: 30 }
+                name: { type: string, maxLength: 120 }
+                departmentId: { type: integer }
+                credits: { type: integer, minimum: 1, maximum: 30 }
+      responses:
+        '201': { description: Course added }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /courses/{id}:
+    delete:
+      tags: [Courses]
+      summary: Delete an unused course (admin only)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200': { description: Course deleted }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /fees:
+    get:
+      tags: [Fees]
+      summary: List student fee records
+      responses:
+        '200': { description: Fee records and payment status }
+    post:
+      tags: [Fees]
+      summary: Add a fee record (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [studentId, title, amount]
+              properties:
+                studentId: { type: integer }
+                title: { type: string, maxLength: 120 }
+                amount: { type: number, exclusiveMinimum: 0 }
+                dueDate: { type: string, format: date, nullable: true }
+      responses:
+        '201': { description: Fee added }
+  /fees/{id}:
+    patch:
+      tags: [Fees]
+      summary: Update amount paid (admin only)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amountPaid]
+              properties:
+                amountPaid: { type: number, minimum: 0 }
+      responses:
+        '200': { description: Payment updated }
+  /exams:
+    get:
+      tags: [Exams]
+      summary: List exams
+      responses:
+        '200': { description: Exam schedule }
+    post:
+      tags: [Exams]
+      summary: Add an exam (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, courseId, maxMarks]
+              properties:
+                name: { type: string, maxLength: 120 }
+                courseId: { type: integer }
+                examDate: { type: string, format: date, nullable: true }
+                maxMarks: { type: number, exclusiveMinimum: 0 }
+      responses:
+        '201': { description: Exam added }
+  /results:
+    get:
+      tags: [Results]
+      summary: List student exam results
+      responses:
+        '200': { description: Student result records }
+  /results/{examId}/{studentId}:
+    put:
+      tags: [Results]
+      summary: Record or update student marks (admin only)
+      parameters:
+        - { name: examId, in: path, required: true, schema: { type: integer, minimum: 1 } }
+        - { name: studentId, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [marks]
+              properties:
+                marks: { type: number, minimum: 0 }
+                grade: { type: string, maxLength: 10, nullable: true }
+      responses:
+        '200': { description: Result saved }
+  /notifications:
+    get:
+      tags: [Notifications]
+      summary: List notifications for the current user
+      responses:
+        '200': { description: Notifications with read state }
+    post:
+      tags: [Notifications]
+      summary: Publish a notification (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, message]
+              properties:
+                title: { type: string, maxLength: 160 }
+                message: { type: string, maxLength: 1000 }
+      responses:
+        '201': { description: Notification published }
+  /notifications/{id}/read:
+    patch:
+      tags: [Notifications]
+      summary: Mark a notification read
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200': { description: Notification marked read }
+  /settings:
+    get:
+      tags: [Settings]
+      summary: Get current user's workspace settings
+      responses:
+        '200': { description: User settings }
+    put:
+      tags: [Settings]
+      summary: Save current user's workspace settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [theme, notificationsEnabled]
+              properties:
+                theme: { type: string, enum: [light, dark, system] }
+                notificationsEnabled: { type: boolean }
+      responses:
+        '200': { description: Settings saved }
+  /sidebar:
+    get:
+      tags: [Navigation]
+      summary: Get backend sidebar modules and live record counts
+      responses:
+        '200':
+          description: Sidebar modules matching the EDUCARE navigation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [key, label, path, count]
+                      properties:
+                        key: { type: string }
+                        label: { type: string }
+                        path: { type: string }
+                        count: { type: integer }
+                        children:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              label: { type: string }
+                              path: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /records/summary:
+    get:
+      tags: [Dashboard]
+      summary: Get dashboard totals for all sidebar modules
+      responses:
+        '200': { description: Dashboard module totals and fee total }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /records/{module}:
+    parameters:
+      - name: module
+        in: path
+        required: true
+        schema: { type: string, enum: [teachers, courses, attendance, fees, exams, notifications, results] }
+    get:
+      tags: [Sidebar modules]
+      summary: List records for a sidebar module
+      responses:
+        '200': { description: Module records }
+    post:
+      tags: [Sidebar modules]
+      summary: Create a module record (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '201': { description: Record created }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /records/{module}/{id}:
+    parameters:
+      - name: module
+        in: path
+        required: true
+        schema: { type: string, enum: [teachers, courses, attendance, fees, exams, notifications, results] }
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, minimum: 1 }
+    get:
+      tags: [Sidebar modules]
+      summary: Read a module record
+      responses:
+        '200': { description: Module record }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Sidebar modules]
+      summary: Update a module record (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true, minProperties: 1 }
+      responses:
+        '200': { description: Record updated }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Sidebar modules]
+      summary: Archive a module record (admin only)
+      responses:
+        '200': { description: Record archived }
+        '404': { $ref: '#/components/responses/NotFound' }
 components:
   securitySchemes:
     BearerAuth:
